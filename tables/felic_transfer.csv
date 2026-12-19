@@ -1,0 +1,9 @@
+,r2,mae,bias
+empirical relation (N-10.1),0.085,2.736,-0.097
+LightGBM trained on N-10.1,-0.668,3.731,-0.001
+TabPFN trained on N-10.1,0.021,2.776,0.504
+LightGBM + 0 local soundings,-0.668,3.731,-0.001
+LightGBM + 2 local soundings,-0.666,3.775,0.32
+LightGBM + 5 local soundings,-0.483,3.478,0.262
+LightGBM + 10 local soundings,-0.506,3.551,-0.069
+LightGBM + 20 local soundings,-0.151,3.077,-0.126

@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+title: "Unsupervised CPT facies for offshore ground models: code, derived tables and figures"
+message: "If you use this software or the derived tables, cite the software record and the paper."
+type: software
+authors:
+  - family-names: Soranzo
+    given-names: Enrico
+    orcid: "https://orcid.org/0000-0001-5594-4509"
+    affiliation: "Institute of Geotechnical Engineering, BOKU University, Vienna, Austria"
+  - family-names: Peña Olarte
+    given-names: Andrés Alfonso
+    orcid: "https://orcid.org/0000-0002-0939-0493"
+    affiliation: "Department of Civil Engineering, Potsdam University of Applied Sciences, Germany"
+version: 1.0.0
+date-released: 2026-12-18
+license: MIT

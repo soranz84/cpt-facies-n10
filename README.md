@@ -1,0 +1,85 @@
+# Unsupervised CPT facies for offshore ground models
+
+Code, derived tables and independent audit for
+
+> Soranzo, E. and Peña Olarte, A. A. *Unsupervised facies classification of cone
+> penetration tests for offshore ground models: multi-source validation and the limits of
+> prediction.* Geodata and AI (Elsevier).
+
+## What is in this record
+
+| folder | content |
+|---|---|
+| `code/` | the full processing chain, `01_parse.py` to `43_deposit.py`, in the order given below |
+| `tables/` | every table and diagnostic number that the paper reports, as CSV and JSON |
+| `audit/` | the independent re-derivation of the headline numbers (`39_audit.py`, `k_sensitivity.csv`) |
+| `data-derived/` | interval-level tables produced by the chain (parquet, CSV, JSON) |
+| `data-derived/` | interval-level tables produced by the chain (parquet, CSV, JSON) |
+
+`data-derived/` holds the interval-level tables the scripts produce (`features.parquet`,
+`lab_cpt.parquet`, `mech_cpt.parquet`, `ps_cpt.parquet`, `geol_facies.parquet` and the site
+inventory). With those present, every table in the paper can be rebuilt without the raw
+archives, and `40_figures.py` regenerates the figures locally. The manuscript source and the
+figures are not part of this record. The raw archives themselves are not redistributed: they belong to the Bundesamt
+für Seeschifffahrt und Hydrographie (BSH), to TU Graz and to the archive of Felić et al.,
+they are open, and the sources and the expected layout are given below.
+
+## Data
+
+| source | where | licence |
+|---|---|---|
+| BSH PINTA, site N-10.1 and N-10.2 | https://pinta.bsh.de | open, cite the hub |
+| TU Graz CPT archive (Oberhollenzer et al., 2021) | doi:10.1016/j.dib.2021.106618 | CC BY 4.0 |
+| CPT-coupled laboratory archive (Felić et al., 2026) | doi:10.5281/zenodo.21793782 | see record |
+
+Expected layout, from the repository root:
+
+```
+data/N-10.1/    N-10-01_CPT_raw_data_rev1.zip, N-10-01_database_gdf_rev1.zip,
+                N-10-01_classification.zip, N-10-01_soil_mechanics.zip,
+                N-10-01_PS_logging.zip, N-10_GroundTruthing_HydrogrV_processed.zip
+data/N-10.2/    N-10-02_CPT_raw_data_rev1.zip, N-10-02_database_gdf_rev1.zip
+data/TUGraz/    CPT_PremstallerGeotechnik_revised.csv
+data/Felic/     the 1544-record table as published
+```
+
+The MD5 of the N-10.1 CPT archive used here is `7c3b6ae21b46615d0aa950c5fc98c9ec`
+(revision 27 March 2025).
+
+## Reproducing the paper
+
+```bash
+python 01_parse.py        # AGS4 -> out/cpt_rows.parquet + QC
+python 02_cluster.py      # normalisation, SBT, GMM facies
+python 03_figures.py      # exploratory figures
+python 04_tables.py
+python 05_lab.py 06_labfigs.py 07_labtables.py
+python 08_mech.py 09_mechfigs.py 10_mechtables.py
+python 11_pslog.py 12_psfigs.py 13_pstables.py
+python 14_models.py       # benchmark (slow: TabPFN in every fold)
+python 15_geomodel.py 16_gnn.py 17_modelfigs.py 18_model_tables.py
+python 19_borrowed.py 21_sequence.py 22_transfer.py 23_n102.py
+python 24_cnn.py 25_multitask.py 27_intervals.py 29_fem_parameters.py
+python 30_tugraz.py 35_felic_transfer.py 36_felic_other.py
+python 39_audit.py        # re-derives every headline number from out/
+python 40_figures.py      # the eight figures of the paper  -> paper/figs
+python 41_tables.py       # tab_window.tex, tab_ksens.tex
+python 42_idw_fix.py      # spatial-IDW rows, leave-one-sounding-out
+```
+
+The manuscript is not part of this record.
+
+Python 3.13; the packages are the ones imported at the top of each script
+(numpy, pandas, scikit-learn, matplotlib, pyarrow, and TabPFN for `14_models.py`).
+
+## Two numbers worth knowing
+
+- The mean facies run length along depth is 16.9 intervals (0.34 m at 2 cm spacing),
+  against 3.0 for the same labels shuffled within a sounding; `39_audit.py` recomputes it.
+- The 2026-12-18 audit corrected four numbers of an earlier draft (coarse sand 84 -> 89 %,
+  Graz gravel 40 -> 46 %, basin range 39-70 -> 26-70 %, 512 -> 348 layers) and the
+  spatial-IDW feature, which had zero variance in training. `audit/` holds the evidence.
+
+## Licence
+
+Code: MIT. Derived tables and audit output: CC BY 4.0.
