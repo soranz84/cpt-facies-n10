@@ -1,0 +1,35 @@
+{
+  "metadata": {
+    "title": "Unsupervised CPT facies for offshore ground models: code, derived tables and audit",
+    "upload_type": "software",
+    "publication_date": "2026-12-18",
+    "description": "Code and derived tables for a study that classifies 96 754 cone penetration intervals from the public BSH site N-10.1 in the German North Sea into six mechanical facies without supervision, validates them against 455 grain size analyses, 142 friction angles and 1 838 downhole seismic measurements, and measures where prediction stops. The record contains the full processing chain, every table the paper reports, an independent audit of the headline numbers. Row-level data are not redistributed; the README gives the sources and the layout the scripts expect.",
+    "creators": [
+      {
+        "name": "Soranzo, Enrico",
+        "affiliation": "Institute of Geotechnical Engineering, BOKU University, Vienna, Austria",
+        "orcid": "0000-0001-5594-4509"
+      },
+      {
+        "name": "Peña Olarte, Andrés Alfonso",
+        "affiliation": "Department of Civil Engineering, Potsdam University of Applied Sciences, Germany"
+      }
+    ],
+    "keywords": [
+      "cone penetration test",
+      "CPT",
+      "unsupervised soil classification",
+      "Gaussian mixture model",
+      "TabPFN",
+      "conformal prediction",
+      "offshore geotechnics",
+      "open geodata",
+      "reproducibility"
+    ],
+    "license": "MIT",
+    "access_right": "open",
+    "language": "eng",
+    "notes": "Code MIT; derived tables and audit output CC BY 4.0. Row-level third-party data are not redistributed.",
+    "related_identifiers": []
+  }
+}
