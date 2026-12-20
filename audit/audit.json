@@ -139,7 +139,7 @@
     "window_2m": {
       "n": 42,
       "partial": 0.07637996865298835,
-      "p": 0.5533333333333333
+      "p": 0.5933333333333334
     },
     "window_5m": {
       "n": 139,
@@ -216,5 +216,12 @@
       "r2_categorical": 0.487,
       "r2_linear_Ic": 0.416
     }
-  ]
+  ],
+  "phi_predictor": {
+    "n": 142,
+    "facies": 0.182,
+    "chart_zones": 0.117,
+    "linear_Ic": 0.279,
+    "linear_logQtn": 0.268
+  }
 }
