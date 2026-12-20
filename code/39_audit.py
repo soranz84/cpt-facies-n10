@@ -356,6 +356,40 @@ jt.to_csv(os.path.join(AUD, "k_sensitivity.csv"), index=False)
 rep["k_sensitivity"] = rows
 
 print("\n" + "=" * 78)
+print("K. facies as a predictor of the friction angle (leave-one-location-out)")
+print("=" * 78)
+mm = pd.read_parquet(os.path.join(OUT, "mech_cpt.parquet"))
+mm = mm[mm.get("phi_all").notna() & mm.facies.notna()].copy()
+yy, loc = mm.phi_all.values, mm.site.values
+zn = pd.cut(mm.Ic.values, [0, 1.31, 2.05, 2.60, 2.95, 3.60, 9], labels=False)
+
+
+def loo_cat2(lab):
+    p = np.empty(len(yy))
+    for L in np.unique(loc):
+        te = loc == L
+        mu = pd.Series(yy[~te]).groupby(pd.Series(lab[~te])).mean()
+        p[te] = pd.Series(lab[te]).map(mu).fillna(yy[~te].mean()).values
+    return 1 - np.sum((yy - p) ** 2) / np.sum((yy - yy.mean()) ** 2)
+
+
+def loo_lin2(x):
+    p = np.empty(len(yy))
+    for L in np.unique(loc):
+        te = loc == L
+        b = np.polyfit(x[~te], yy[~te], 1)
+        p[te] = np.polyval(b, x[te])
+    return 1 - np.sum((yy - p) ** 2) / np.sum((yy - yy.mean()) ** 2)
+
+
+phi_pred = dict(n=len(mm), facies=round(loo_cat2(mm.facies.values), 3),
+                chart_zones=round(loo_cat2(zn), 3),
+                linear_Ic=round(loo_lin2(mm.Ic.values), 3),
+                linear_logQtn=round(loo_lin2(np.log10(mm.Qtn.values)), 3))
+print(phi_pred)
+rep["phi_predictor"] = phi_pred
+
+print("\n" + "=" * 78)
 print("summary written to analysis/out/audit/")
 print("=" * 78)
 json.dump(rep, open(os.path.join(AUD, "audit.json"), "w"), indent=2, default=float)

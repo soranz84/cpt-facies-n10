@@ -138,7 +138,7 @@ def fig01_site():
     cb = fig.colorbar(sc, ax=ax, fraction=0.045, pad=0.02)
     cb.set_label("maximum depth tested [m]", fontsize=7)
     cb.outline.set_linewidth(0.4)
-    panel(ax, "a", f"39 soundings, {len(s)} locations, 151 km$^2$")
+    panel(ax, "a", f"39 soundings, {s.loca.nunique()} locations, 151 km$^2$")
 
     # ---- inventory matrix
     ax2 = fig.add_subplot(gs[1])
