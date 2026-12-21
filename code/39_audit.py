@@ -326,6 +326,8 @@ for k in (3, 4, 5, 6, 7):
     Zs = sc.transform(np.column_stack([np.log10(np.maximum(Z[m, 0], 1e-3)), Z[m, 1]]))
     d = gm._estimate_weighted_log_prob(Zs).argmax(axis=1)
     sub = lab_cpt[m]
+    if k == 6:                       # k = 6 is the published partition itself
+        d = np.asarray(sub.facies.values, dtype=float)
     y = np.log10(sub.fines.values + 0.5)
     ok = np.isfinite(y) & sub.facies.notna()
     d, y, loc, ic = d[ok], y[ok], sub.site.values[ok], sub.Ic.values[ok]

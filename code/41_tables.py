@@ -56,7 +56,7 @@ for _, r in ks.iterrows():
 w("tab_ksens.tex", r"""\begin{tabular}{@{}lrrr@{}}
 \toprule
 {\textbf{groups $k$}} & {\textbf{ARI vs.\ $k=6$}} &
-{\textbf{facies}} & {\textbf{line on $I_c$}} \\
+{\textbf{mechanical classes}} & {\textbf{line on $I_c$}} \\
 \midrule
 """ + "\n".join(body) + r"""
 \bottomrule

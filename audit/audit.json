@@ -207,7 +207,7 @@
     {
       "k": 6,
       "ari_vs_k6": 1.0,
-      "r2_categorical": 0.476,
+      "r2_categorical": 0.485,
       "r2_linear_Ic": 0.416
     },
     {
