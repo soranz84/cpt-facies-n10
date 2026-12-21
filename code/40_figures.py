@@ -306,7 +306,7 @@ def fig03_profiles():
     ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.055),
               fontsize=6.2, ncol=3, handlelength=1.1, columnspacing=0.9,
               labelspacing=0.28, borderaxespad=0.0)
-    panel(ax, "b", "facies along the transect, south to north")
+    panel(ax, "b", "mechanical classes along the transect, south to north")
     save(fig, "fig03_profiles")
 
 
@@ -585,7 +585,7 @@ def fig08_workflow():
         ("open data", "5 packages\n39 soundings", 0),
         ("parse and QC", "96 754 intervals\n88.5 % usable", 0),
         ("normalise", "$Q_{tn}$, $F_r$\n$r$ = 0.93 vs provider", 1),
-        ("facies", "6 groups\nstability 0.96", 1),
+        ("classes", "6 groups\nstability 0.96", 1),
         ("validate", "4 independent\nsources agree", 2),
         ("predict", "limit is labels,\nnot the model", 2),
         ("products", "interval +\nground model", 3),
