@@ -312,23 +312,48 @@ def fig03_profiles():
 
 # ------------------------------------------------------------------ fig 4
 def fig04_validation():
-    """Four independent checks of the same six groups."""
-    fig, axs = plt.subplots(1, 4, figsize=(COL2, 2.25),
-                            gridspec_kw=dict(width_ratios=[1.35, 1, 1, 1], wspace=0.42))
+    """Four independent checks of the same six mechanical classes.
+
+    Panel (a) keeps the scatter because the threshold shape is the point. Panels (b) to
+    (d) show a box per class instead of the raw cloud: a printed page cannot hold
+    thousands of vector points, and the median and the spread are the evidence.
+    """
+    fig, axs = plt.subplots(1, 4, figsize=(COL2, 2.2),
+                            gridspec_kw=dict(width_ratios=[1.45, 1, 1, 1], wspace=0.44))
+
+    def box(ax, x, v, col, width=0.58):
+        lo, q1, med, q3, hi = np.percentile(v, [10, 25, 50, 75, 90])
+        ax.add_patch(Rectangle((x - width / 2, q1), width, q3 - q1, facecolor=col,
+                               alpha=0.30, edgecolor=col, linewidth=0.7, zorder=2))
+        ax.plot([x, x], [lo, q1], color=col, lw=0.6, zorder=1)
+        ax.plot([x, x], [q3, hi], color=col, lw=0.6, zorder=1)
+        ax.plot([x - width * 0.3, x + width * 0.3], [lo, lo], color=col, lw=0.6, zorder=1)
+        ax.plot([x - width * 0.3, x + width * 0.3], [hi, hi], color=col, lw=0.6, zorder=1)
+        ax.plot([x - width / 2, x + width / 2], [med, med], color=C["ink"], lw=1.0, zorder=3)
+
+    def counts(ax, series, k_fmt=False):
+        nums = [int((series == k + 1).sum()) for k in range(6)]
+        if k_fmt:
+            labs = [f"{v/1000:.1f}k" if v >= 1000 else str(v) for v in nums]
+        else:
+            labs = [str(v) for v in nums]
+        ax.set_xticks(range(1, 7))
+        ax.set_xticklabels([f"{FAC_NAME[k]}\n{labs[k]}" for k in range(6)],
+                           fontsize=6.2, linespacing=1.05)
 
     # (a) fines against Ic
     ax = axs[0]
     g = lab[lab.fines.notna() & lab.Ic.notna()]
     for k in range(6):
         m = g.facies == k + 1
-        ax.scatter(g.Ic[m], g.fines[m], s=7, c=FAC[k], alpha=0.75, linewidth=0)
+        ax.scatter(g.Ic[m], g.fines[m], s=4.5, c=FAC[k], alpha=0.55, linewidth=0)
     ax.set_yscale("log")
     ax.set_xlabel("$I_c$ [–]")
     ax.set_ylabel("fines content [%]")
     ax.set_ylim(1, 260)
     ax.set_xlim(1.15, 3.15)
-    for b in (2.1, 2.6):
-        ax.axvline(b, color=C["red"], lw=0.6, ls=(0, (3, 2)))
+    for b_ in (2.1, 2.6):
+        ax.axvline(b_, color=C["red"], lw=0.6, ls=(0, (3, 2)))
     ax.annotate(R"$n=455$", (0.03, 0.92), xycoords="axes fraction", fontsize=6.4,
                 color=C["ink2"])
     panel(ax, "a", "grading")
@@ -340,18 +365,11 @@ def fig04_validation():
     phi = phi[phi.p.notna()]
     for k in range(6):
         v = phi.p[phi.facies == k + 1].values
-        if not len(v):
-            continue
-        jit = np.random.RandomState(k).normal(0, 0.055, len(v))
-        ax.scatter(k + 1 + jit, v, s=7, c=FAC[k], alpha=0.65, linewidth=0)
-        ax.plot([k + 0.72, k + 1.28], [np.median(v)] * 2, color=C["ink"], lw=1.0)
-
-    ax.set_xticks(range(1, 7))
-    ax.set_xticklabels([f"{FAC_NAME[k]}\n{n}" for k, n in
-                        enumerate((phi.facies == k + 1).sum() for k in range(6))],
-                       fontsize=6.2, linespacing=1.05)
+        if len(v) >= 2:
+            box(ax, k + 1, v, FAC[k])
+    counts(ax, phi.facies)
     ax.set_ylabel("$\\varphi'$ [°]")
-    ax.set_ylim(12, 45)
+    ax.set_ylim(10, 46)
     panel(ax, "b", "strength")
 
     # (c) G0/qt
@@ -359,28 +377,27 @@ def fig04_validation():
     p = ps[ps.G0.notna() & ps.facies.notna() & (ps.G0_over_qt > 0)]
     for k in range(6):
         v = p.G0_over_qt[p.facies == k + 1].values
-        if not len(v):
-            continue
-        ax.scatter(k + 1 + np.random.RandomState(k).normal(0, 0.06, len(v)), v,
-                   s=5, c=FAC[k], alpha=0.45, linewidth=0)
-        ax.plot([k + 0.72, k + 1.28], [np.median(v)] * 2, color=C["ink"], lw=1.0)
-    ax.set_yscale("log")
+        if len(v) >= 2:
+            box(ax, k + 1, v, FAC[k])
     ax.set_xticks(range(1, 7))
     ax.set_xticklabels(FAC_NAME, fontsize=6.4)
+    ax.annotate("$n=1\\,838$", (0.03, 0.92), xycoords="axes fraction", fontsize=6.2,
+                color=C["ink2"])
+    ax.set_yscale("log")
     ax.set_ylabel("$G_0/q_t$ [–]")
+    ax.set_ylim(1, 600)
     panel(ax, "c", "stiffness ratio")
 
     # (d) gamma ray
     ax = axs[3]
     for k in range(6):
         v = ps.GR[(ps.facies == k + 1) & ps.GR.notna()].values
-        if not len(v):
-            continue
-        ax.scatter(k + 1 + np.random.RandomState(k).normal(0, 0.06, len(v)), v,
-                   s=4, c=FAC[k], alpha=0.30, linewidth=0)
-        ax.plot([k + 0.72, k + 1.28], [np.median(v)] * 2, color=C["ink"], lw=1.0)
+        if len(v) >= 2:
+            box(ax, k + 1, v, FAC[k])
     ax.set_xticks(range(1, 7))
     ax.set_xticklabels(FAC_NAME, fontsize=6.4)
+    ax.annotate("$n=114\\,058$", (0.03, 0.92), xycoords="axes fraction", fontsize=6.2,
+                color=C["ink2"])
     ax.set_ylabel("natural gamma [API]")
     panel(ax, "d", "mineralogy")
     save(fig, "fig04_validation")
