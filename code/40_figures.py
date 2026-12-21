@@ -385,7 +385,7 @@ def fig04_validation():
                 color=C["ink2"])
     ax.set_yscale("log")
     ax.set_ylabel("$G_0/q_t$ [–]")
-    ax.set_ylim(1, 600)
+    ax.set_ylim(0.5, 100)
     panel(ax, "c", "stiffness ratio")
 
     # (d) gamma ray
