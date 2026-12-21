@@ -1,4 +1,4 @@
-"""Stage AI: independent audit of the headline numbers in paper/manuscript.tex.
+"""Stage AI: independent audit of the headline numbers in paper/main.tex.
 
 Read-only: writes only to analysis/out/audit/. Nothing in the paper or the
 existing outputs is modified.
