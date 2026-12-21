@@ -246,7 +246,7 @@ def fig02_facies():
     ax2.set_ylabel("intervals")
     ax2.set_xlim(1.0, 3.6)
     ax2.set_ylim(0, 8200)
-    ax2.annotate("79 % of the deposit in one zone", (0.47, 0.93),
+    ax2.annotate("79% of the deposit in one zone", (0.47, 0.93),
                  xycoords="axes fraction", fontsize=6.6, color=C["ink"], ha="center")
     ax2.annotate("", (0.40, 0.87), (0.31, 0.70), xycoords="axes fraction",
                  arrowprops=dict(arrowstyle="-|>", lw=0.7, color=C["ink2"]))
@@ -486,7 +486,7 @@ def fig05_models():
 
 # ------------------------------------------------------------------ fig 6
 def fig06_intervals():
-    """Width of the 90 % interval, with the coverage it actually achieves."""
+    """Width of the 90% interval, with the coverage it actually achieves."""
     pi = pd.read_csv(os.path.join(TAB, "prediction_intervals.csv"))
     tp = pd.read_csv(os.path.join(TAB, "tabpfn_intervals.csv"))
     ex = json.load(open(os.path.join(TAB, "intervals_extra.json")))["region_holdout"]
@@ -514,11 +514,11 @@ def fig06_intervals():
                 alpha=0.55 if tag == "fails" else 1.0)
         ax.scatter(w, yi, s=34, c=col, edgecolor="white", linewidth=0.8, zorder=4)
         dx = -22 if tag == "best" else 7
-        ax.annotate(f"{cov:.0f} %", (w, yi), xytext=(dx, 0), textcoords="offset points",
+        ax.annotate(f"{cov:.0f}%", (w, yi), xytext=(dx, 0), textcoords="offset points",
                     va="center", fontsize=6.6, color=col)
     ax.set_yticks(y)
     ax.set_yticklabels([r[0] for r in rows], fontsize=6.6)
-    ax.set_xlabel("width of the 90 % interval [percentage points of fines]")
+    ax.set_xlabel("width of the 90% interval [percentage points of fines]")
     ax.set_xlim(0, 21.5)
     ax.set_ylim(-0.7, len(rows) - 0.3)
     ax.grid(axis="y", visible=False)
@@ -600,7 +600,7 @@ def fig08_workflow():
               ("test", C["orange"]), ("product", C["red"])]
     steps = [
         ("open data", "5 packages\n39 soundings", 0),
-        ("parse and QC", "96 754 intervals\n88.5 % usable", 0),
+        ("parse and QC", "96 754 intervals\n88.5% usable", 0),
         ("normalise", "$Q_{tn}$, $F_r$\n$r$ = 0.93 vs provider", 1),
         ("classes", "6 groups\nstability 0.96", 1),
         ("validate", "4 independent\nsources agree", 2),
