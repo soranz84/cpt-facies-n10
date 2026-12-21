@@ -1,0 +1,10 @@
+{
+  "n": 1838,
+  "n_loc": 30,
+  "mechanical_classes": 0.107,
+  "chart_zones": 0.049,
+  "linear_Ic": 0.064,
+  "linear_logQtn": 0.032,
+  "stress_and_Qtn": 0.373,
+  "stress_only": 0.366
+}

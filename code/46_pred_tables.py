@@ -1,0 +1,112 @@
+"""Tables for the predictor tests and for the friction-angle benchmark.
+
+    python analysis/46_pred_tables.py
+
+writes paper/tab_predictors.tex  (three targets x four predictors, leave-one-location-out)
+and    paper/tab_phi.tex         (model benchmark for the friction angle, from 44_phi_benchmark)
+"""
+import json
+import os
+
+import numpy as np
+import pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "analysis", "out")
+TAB = os.path.join(OUT, "tables")
+PAPER = os.path.join(ROOT, "paper")
+
+
+def loo(df, y):
+    """Leave-one-location-out R2 for a categorical and for linear predictors."""
+    loc = df["loca"].values
+
+    def cat(labels):
+        p = np.empty(len(y))
+        for L in np.unique(loc):
+            te = loc == L
+            mu = pd.Series(y[~te]).groupby(pd.Series(labels[~te])).mean()
+            p[te] = pd.Series(labels[te]).map(mu).fillna(y[~te].mean()).values
+        return 1 - np.sum((y - p) ** 2) / np.sum((y - y.mean()) ** 2)
+
+    def lin(x):
+        p = np.empty(len(y))
+        for L in np.unique(loc):
+            te = loc == L
+            b = np.polyfit(x[~te], y[~te], 1)
+            p[te] = np.polyval(b, x[te])
+        return 1 - np.sum((y - p) ** 2) / np.sum((y - y.mean()) ** 2)
+
+    z = np.asarray(pd.cut(df.Ic.values, [0, 1.31, 2.05, 2.60, 2.95, 3.60, 9], labels=False), float)
+    return dict(n=len(df), classes=cat(np.asarray(df.facies, float)), zones=cat(z),
+                Ic=lin(df.Ic.values), logQtn=lin(np.log10(df.Qtn.values)))
+
+
+rows = {}
+lab = pd.read_parquet(os.path.join(OUT, "lab_cpt.parquet"))
+lab["loca"] = lab["site"].astype(str)
+d = lab[lab.fines.notna() & lab.Ic.notna() & lab.Qtn.notna()].copy()
+rows["fines"] = loo(d, np.log10(d.fines.values + 0.5))
+
+mech = pd.read_parquet(os.path.join(OUT, "mech_cpt.parquet"))
+mech["loca"] = mech["site"].astype(str)
+d = mech[mech.phi_all.notna() & mech.Ic.notna() & mech.Qtn.notna()].copy()
+rows["phi"] = loo(d, d.phi_all.values)
+
+ps = pd.read_parquet(os.path.join(OUT, "ps_cpt.parquet")).copy()
+ps["loca"] = ps["loca"].astype(str)
+d = ps[ps.G0.notna() & ps.Ic.notna() & ps.Qtn.notna() & ps.facies.notna()].copy()
+rows["G0"] = loo(d, np.log10(d.G0.values))
+
+json.dump(rows, open(os.path.join(TAB, "class_predictors.json"), "w"), indent=2)
+print(rows)
+
+names = {"fines": "fines content", "phi": "friction angle",
+         "G0": r"$\log_{10} G_0$"}
+body = []
+for k in ("fines", "phi", "G0"):
+    r = rows[k]
+    body.append(f"{names[k]} & {r['n']} & {r['classes']:.3f} & {r['zones']:.3f} & "
+                f"{r['Ic']:.3f} & {r['logQtn']:.3f} \\\\")
+open(os.path.join(PAPER, "tab_predictors.tex"), "w", encoding="utf-8").write(
+    "\\begin{tabular}{@{}lrrrrr@{}}\n\\toprule\n"
+    "{\\textbf{target}} & {\\textbf{$n$}} & {\\textbf{mechanical classes}} & "
+    "{\\textbf{chart zones}} & {\\textbf{line on $I_c$}} & "
+    "{\\textbf{line on $\\log Q_{tn}$}} \\\\\n\\midrule\n" + "\n".join(body) +
+    "\n\\bottomrule\n\\end{tabular}\n")
+
+# ---- friction-angle benchmark table
+b = pd.read_csv(os.path.join(TAB, "phi_benchmark.csv"))
+b["m"] = b.model.str.split("|").str[-1]
+b = b.set_index("m")
+order = ["Random forest", "TabPFN (foundation model)", "LightGBM",
+         "Hist gradient boosting", "XGBoost", "Ridge (linear)", "ANN (MLP 64-32)"]
+disp = {"Random forest": "Random forest (400 trees)",
+        "TabPFN (foundation model)": "TabPFN (pre-trained transformer)",
+        "Hist gradient boosting": "Histogram gradient boosting",
+        "Ridge (linear)": "Ridge (linear)", "ANN (MLP 64-32)": "ANN (MLP 64--32)"}
+
+
+def fmt(v, sd):
+    s = f"{v:.3f} $\\pm$ {sd:.3f}" if sd >= 0.001 else f"{v:.3f}"
+    return s.replace("-", "$-$")
+
+
+lines = []
+for m in order:
+    r = b.loc[m]
+    lines.append(f"{disp.get(m, m)} & {fmt(r.r2, r.r2_sd)} & {r.mae:.2f} \\\\")
+simple = json.load(open(os.path.join(TAB, "phi_benchmark_simple.json")))
+sname = {"mechanical classes": "six mechanical classes as categories",
+         "chart zones": "six chart zones as categories",
+         "linear on Ic": "linear fit on $I_c$",
+         "linear on log Qtn": "linear fit on $\\log Q_{tn}$"}
+lines += ["\\midrule"]
+for k in ("mechanical classes", "chart zones", "linear on Ic", "linear on log Qtn"):
+    v = simple[k]
+    lines.append(f"{sname[k]} & {fmt(v['r2'], v['r2_sd'])} & {v['mae']:.2f} \\\\")
+open(os.path.join(PAPER, "tab_phi.tex"), "w", encoding="utf-8").write(
+    "\\begin{tabular}{@{}lrr@{}}\n\\toprule\n"
+    "{\\textbf{model}} & {\\textbf{$\\varphi'$ $R^2$}} & {\\textbf{MAE [$^\\circ$]}} \\\\\n"
+    "\\midrule\n" + "\n".join(lines) + "\n\\bottomrule\n\\end{tabular}\n")
+print("wrote paper/tab_predictors.tex and paper/tab_phi.tex")
