@@ -118,11 +118,12 @@ for loc, d in ps.groupby("loca"):
     dd = d[(d.z >= 0.3) & (d.z <= c.z.max())].copy()
     if dd.empty:
         continue
-    m = pd.merge_asof(dd.sort_values("z"), c[["z", "Qtn", "Fr", "Ic", "Bq", "facies"]]
+    m = pd.merge_asof(dd.sort_values("z"), c[["z", "qt_used", "Qtn", "Fr", "Ic", "Bq", "facies"]]
                       .sort_values("z"), on="z", tolerance=0.5, direction="nearest")
     rows.append(m)
 psc = pd.concat(rows, ignore_index=True).dropna(subset=["Qtn"])
-psc["G0_over_qt"] = psc.G0 * 1000.0 / (psc.Qtn * 100.0)   # MPa->kPa
+# G0 in MPa -> kPa, divided by the measured tip resistance qt in kPa
+psc["G0_over_qt"] = psc.G0 * 1000.0 / psc.qt_used
 psc["vs_over_vs1"] = psc.vs / psc.vs1
 
 print(f"\njoined records: {len(psc)}  locations: {psc.loca.nunique()}")
