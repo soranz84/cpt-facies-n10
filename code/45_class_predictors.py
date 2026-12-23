@@ -6,7 +6,7 @@ fit on I_c, a linear fit on log Qtn, and the stress model of Eq. 6, all
 leave-one-location-out (n = 1 838, 30 locations, log10 G0).
 
     python analysis/45_class_predictors.py
--> analysis/out/tables/class_predictors_g0.json
+-> analysis/out/tables/class_predictors_g0.json, analysis/out/tables/e50_correlations.json
 """
 import json
 import os
@@ -61,3 +61,21 @@ out = {
 }
 print(out)
 json.dump(out, open(os.path.join(TAB, "class_predictors_g0.json"), "w"), indent=2)
+
+
+# ---- operational stiffness: does E50 follow the cone resistance or the stress? (2026-12-23)
+from scipy.stats import spearmanr
+mech = pd.read_parquet(os.path.join(OUT, "mech_cpt.parquet"))
+e = mech[mech.E50_tx.notna() & mech.Qtn.notna()].copy()
+rq = spearmanr(e.E50_tx, e.Qtn)
+rs = spearmanr(e.E50_tx, e.sv_eff)
+b = np.polyfit(np.log10(e.Qtn), np.log10(e.E50_tx), 1)
+res = np.log10(e.E50_tx) - np.polyval(b, np.log10(e.Qtn))
+e50 = {"n": int(len(e)),
+       "spearman_E50_Qtn": round(float(rq.statistic), 3), "p_E50_Qtn": round(float(rq.pvalue), 4),
+       "spearman_E50_sveff": round(float(rs.statistic), 3), "p_E50_sveff": round(float(rs.pvalue), 4),
+       "loglog_slope": round(float(b[0]), 3),
+       "loglog_r2": round(float(1 - res.var() / np.log10(e.E50_tx).var()), 3),
+       "n_per_class": {int(k): int(v) for k, v in e.facies.value_counts().sort_index().items()}}
+print(e50)
+json.dump(e50, open(os.path.join(TAB, "e50_correlations.json"), "w"), indent=2)

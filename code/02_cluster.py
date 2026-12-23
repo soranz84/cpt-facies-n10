@@ -34,9 +34,12 @@ df["loca"] = df["site"].str.replace(r"_(CPT|SAM)$", "", regex=True)
 
 n0 = len(df)
 df = df[df.z >= 0]
-df = df.groupby(["site", "z"], as_index=False).agg(
-    {c: "mean" for c in ["qt", "qc", "fs", "fr", "u2", "bq", "qnet", "qtn", "frn", "ic",
-                         "ic_nonnorm", "dr"]})
+# duplicate depths (2026-12-22): 434 identical copies and 60 conflicting readings at push
+# boundaries. Keep the first record in file order, i.e. the end of the earlier push; the start
+# of a new push sits in soil disturbed by drilling. (Previously the duplicates were averaged;
+# 48_dedup_sensitivity.py documents the difference.)
+df = df.drop_duplicates(["site", "z"], keep="first")[["site", "z", "qt", "qc", "fs", "fr",
+    "u2", "bq", "qnet", "qtn", "frn", "ic", "ic_nonnorm", "dr"]].reset_index(drop=True)
 df["loca"] = df["site"].str.replace(r"_(CPT|SAM)$", "", regex=True)
 print(f"rows {n0} -> {len(df)} after depth-deduplication")
 

@@ -1,0 +1,12 @@
+{
+  "eq18_G0_from_net_qt": {
+    "n": 1838,
+    "median_ratio_pred_over_meas": 1.86,
+    "r2_log10G0": -1.19
+  },
+  "eq9_Vs1_form": {
+    "n": 1838,
+    "median_ratio_pred_over_meas": 1.42,
+    "r2_log10G0": -0.66
+  }
+}

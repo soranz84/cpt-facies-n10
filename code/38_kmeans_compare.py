@@ -80,3 +80,19 @@ pd.DataFrame([dict(ari=ari, stab_kmeans=st_km, stab_gmm=st_gm,
                    runlen_kmeans=runlen(lab_km), runlen_gmm=runlen(lab_gm))]).to_csv(
     os.path.join(TAB,"kmeans_vs_gmm.csv"), index=False)
 print("\nwrote tables/kmeans_selection.csv and kmeans_vs_gmm.csv")
+
+# ---- restart check (2026-12-22): does K-means reach a better optimum with 200 restarts than 20?
+# Done on both feature sets the paper reports: log Qtn with linear Fr (as 02_cluster.py) and
+# both axes logarithmic (as above). The paper's sentence on 20 vs 200 restarts reads from here.
+import json
+f_lin = np.column_stack([np.log10(f.Qtn.values), f.Fr.values])
+Xl = StandardScaler().fit_transform(f_lin)
+restarts = {}
+for name, Z in (("linear_Fr", Xl), ("log_Fr", Xs)):
+    i20 = KMeans(n_clusters=6, n_init=20, random_state=0).fit(Z).inertia_
+    i200 = KMeans(n_clusters=6, n_init=200, random_state=0).fit(Z).inertia_
+    restarts[name] = {"inertia_20": float(i20), "inertia_200": float(i200),
+                      "improvement_pct": float(100 * (i20 - i200) / i20)}
+    print(f"K-means restarts {name}: 20 -> {i20:.2f}, 200 -> {i200:.2f}, "
+          f"improvement {restarts[name]['improvement_pct']:.4f}%")
+json.dump(restarts, open(os.path.join(TAB, "kmeans_restarts.json"), "w"), indent=2)

@@ -76,6 +76,12 @@ for k in (0,2,5,10,20):
         p=lgbm().fit(sc2.transform(Xtr),ytr).predict(sc2.transform(X2[te]))
         preds[te]=p
     out[f"LightGBM + {k} local soundings"]=metrics(preds)
+# (e) the mechanical classes as predictor: N-10.1 class medians, assigned by nearest centre
+med = m.groupby("facies").phi_all.median()
+fac_te = d["facies"].values[ok]
+out["mechanical class medians (N-10.1)"] = metrics(med.reindex(fac_te).values)
+print("N-10.1 class medians:", med.round(1).to_dict())
+print("Felic records per class:", pd.Series(fac_te).value_counts().sort_index().to_dict())
 t=pd.DataFrame(out).T.round(3)
 print(t.to_string())
 t.to_csv(os.path.join(TAB,"felic_transfer.csv"))
