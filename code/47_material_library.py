@@ -77,7 +77,7 @@ def cell(v, n, fmt="{:.1f}"):
 body = []
 for _, r in m.iterrows():
     body.append(" & ".join([
-        f"F{int(r.facies)}",
+        f"MC{int(r.facies)}",
         f"{r.share:.1f}",
         cell(r.gamma, r.n_gamma),
         cell(r.phi, r.n_phi),

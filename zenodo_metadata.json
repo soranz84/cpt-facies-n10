@@ -1,9 +1,9 @@
 {
   "metadata": {
-    "title": "Unsupervised CPT facies for offshore ground models: code, derived tables and audit",
+    "title": "Unsupervised CPT mechanical classes for offshore ground models: code, derived tables and audit",
     "upload_type": "software",
     "publication_date": "2026-12-18",
-    "description": "Code and derived tables for a study that classifies 96 754 cone penetration intervals from the public BSH site N-10.1 in the German North Sea into six mechanical facies without supervision, validates them against 455 grain size analyses, 142 friction angles and 1 838 downhole seismic measurements, and measures where prediction stops. The record contains the full processing chain, every table the paper reports, an independent audit of the headline numbers. Row-level data are not redistributed; the README gives the sources and the layout the scripts expect.",
+    "description": "Code and derived tables for a study that classifies 96 747 cone penetration intervals from the public BSH site N-10.1 in the German North Sea into six mechanical classes without supervision, validates them against 455 grain size analyses, 142 friction angles and 1 838 downhole seismic measurements, and measures where prediction stops. The record contains the full processing chain, every table the paper reports, an independent audit of the headline numbers. Row-level data are not redistributed; the README gives the sources and the layout the scripts expect.",
     "creators": [
       {
         "name": "Soranzo, Enrico",
@@ -21,7 +21,7 @@
       "unsupervised soil classification",
       "Gaussian mixture model",
       "TabPFN",
-      "conformal prediction",
+      "hidden Markov model",
       "offshore geotechnics",
       "open geodata",
       "reproducibility"

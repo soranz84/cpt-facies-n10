@@ -1,0 +1,41 @@
+{
+  "n_sequences": 1735,
+  "iterations": 14,
+  "agreement_with_gmm_labels": 0.907,
+  "expected_thickness_m": {
+    "MC1": 0.27,
+    "MC2": 0.32,
+    "MC3": 0.22,
+    "MC4": 1.82,
+    "MC5": 1.4,
+    "MC6": 2.79
+  },
+  "median_layer_thickness_m": {
+    "MC1": 0.18,
+    "MC2": 0.18,
+    "MC3": 0.08,
+    "MC4": 0.26,
+    "MC5": 0.42,
+    "MC6": 0.77
+  },
+  "n_layers": 4269,
+  "n_raw_runs": 7426,
+  "median_raw_run_m": 0.08,
+  "median_layer_m": 0.18,
+  "class_share_gmm": {
+    "MC1": 0.021,
+    "MC2": 0.075,
+    "MC3": 0.164,
+    "MC4": 0.092,
+    "MC5": 0.225,
+    "MC6": 0.424
+  },
+  "class_share_hmm": {
+    "MC1": 0.027,
+    "MC2": 0.076,
+    "MC3": 0.179,
+    "MC4": 0.109,
+    "MC5": 0.22,
+    "MC6": 0.388
+  }
+}

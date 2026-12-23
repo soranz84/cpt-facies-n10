@@ -25,6 +25,7 @@ DIRS = {
                      os.path.join(ROOT, "analysis", "out", "*.csv"),
                      os.path.join(ROOT, "analysis", "out", "*.json"),
                      os.path.join(ROOT, "analysis", "out", "*.npy")],
+    "data-digitised": [os.path.join(ROOT, "data", "digitised", "*")],
 }
 
 # the deposit directory is itself a git repository: clean its contents, keep .git
@@ -42,23 +43,23 @@ for sub, patterns in DIRS.items():
             shutil.copy2(f, os.path.join(DEP, sub))
             n += 1
 
-README = r"""# Unsupervised CPT facies for offshore ground models
+README = r"""# Unsupervised CPT mechanical classes for offshore ground models
 
 Code, derived tables and independent audit for
 
-> Soranzo, E. and Peña Olarte, A. A. *Unsupervised facies classification of cone
-> penetration tests for offshore ground models: multi-source validation and the limits of
-> prediction.* Geodata and AI (Elsevier).
+> Soranzo, E. and Peña Olarte, A. A. *Unsupervised classification of cone penetration
+> tests into mechanical classes for offshore ground models: multi-source validation and the
+> limits of prediction.* Geodata and AI (Elsevier).
 
 ## What is in this record
 
 | folder | content |
 |---|---|
-| `code/` | the full processing chain, `01_parse.py` to `43_deposit.py`, in the order given below |
+| `code/` | the full processing chain, `01_parse.py` to `53_hmm_layers.py`, in the order given below |
 | `tables/` | every table and diagnostic number that the paper reports, as CSV and JSON |
 | `audit/` | the independent re-derivation of the headline numbers (`39_audit.py`, `k_sensitivity.csv`) |
 | `data-derived/` | interval-level tables produced by the chain (parquet, CSV, JSON) |
-| `data-derived/` | interval-level tables produced by the chain (parquet, CSV, JSON) |
+| `data-digitised/` | the zones of the Robertson (1990) chart, digitised from Robertson (2016, Fig. 2), with a README on the method |
 
 `data-derived/` holds the interval-level tables the scripts produce (`features.parquet`,
 `lab_cpt.parquet`, `mech_cpt.parquet`, `ps_cpt.parquet`, `geol_facies.parquet` and the site
@@ -94,7 +95,7 @@ The MD5 of the N-10.1 CPT archive used here is `7c3b6ae21b46615d0aa950c5fc98c9ec
 
 ```bash
 python 01_parse.py        # AGS4 -> out/cpt_rows.parquet + QC
-python 02_cluster.py      # normalisation, SBT, GMM facies
+python 02_cluster.py      # normalisation, SBT, Gaussian mixture: six mechanical classes
 python 03_figures.py      # exploratory figures
 python 04_tables.py
 python 05_lab.py 06_labfigs.py 07_labtables.py
@@ -106,9 +107,18 @@ python 19_borrowed.py 21_sequence.py 22_transfer.py 23_n102.py
 python 24_cnn.py 25_multitask.py 27_intervals.py 29_fem_parameters.py
 python 30_tugraz.py 35_felic_transfer.py 36_felic_other.py
 python 39_audit.py        # re-derives every headline number from out/
-python 40_figures.py      # the eight figures of the paper  -> paper/figs
-python 41_tables.py       # tab_window.tex, tab_ksens.tex
 python 42_idw_fix.py      # spatial-IDW rows, leave-one-sounding-out
+python 44_phi_benchmark.py 45_class_predictors.py 46_pred_tables.py
+python 47_material_library.py   # class parameter table
+python 41_tables.py       # tab_window.tex, tab_ksens.tex
+python 49_paper_tables.py # tab_bench, tab_intervals, tab_facies, tab_graz, tab_fewshot
+python 50_window_sensitivity.py   # depth window of the cone-laboratory pairing
+python 51_robertson2016_check.py  # classes on the updated chart of Robertson (2016)
+python 52_g0_robertson.py         # Robertson (2009) G0 correlations against the measurements
+python 53_hmm_layers.py           # hidden Markov layering of the class logs (~15 min)
+python 40_figures.py      # the figures of the paper  -> paper/figs
+# optional: 48_dedup_sensitivity.py compares two treatments of duplicate depths (~8 min)
+# 40_figures.py, 46_pred_tables.py and 51-53 expect data/digitised/ (this record: data-digitised/)
 ```
 
 The manuscript is not part of this record.
@@ -118,7 +128,7 @@ Python 3.13; the packages are the ones imported at the top of each script
 
 ## Two numbers worth knowing
 
-- The mean facies run length along depth is 16.9 intervals (0.34 m at 2 cm spacing),
+- The mean run length of a mechanical class along depth is 16.9 intervals (0.34 m at 2 cm spacing),
   against 3.0 for the same labels shuffled within a sounding; `39_audit.py` recomputes it.
 - The 2026-12-18 audit corrected four numbers of an earlier draft (coarse sand 84 -> 89 %,
   Graz gravel 40 -> 46 %, basin range 39-70 -> 26-70 %, 512 -> 348 layers) and the
@@ -156,8 +166,8 @@ SOFTWARE.
 open(os.path.join(DEP, "LICENSE"), "w", encoding="utf-8").write(LICENSE)
 
 abstract = ("Code and derived tables for a study that "
-            "classifies 96 754 cone penetration intervals from the public BSH site N-10.1 "
-            "in the German North Sea into six mechanical facies without supervision, "
+            "classifies 96 747 cone penetration intervals from the public BSH site N-10.1 "
+            "in the German North Sea into six mechanical classes without supervision, "
             "validates them against 455 grain size analyses, 142 friction angles and 1 838 "
             "downhole seismic measurements, and measures where prediction stops. The record "
             "contains the full processing chain, every table the paper reports, an "
@@ -167,7 +177,7 @@ abstract = ("Code and derived tables for a study that "
 
 meta = {
     "metadata": {
-        "title": ("Unsupervised CPT facies for offshore ground models: code, derived tables "
+        "title": ("Unsupervised CPT mechanical classes for offshore ground models: code, derived tables "
                   "and audit"),
         "upload_type": "software",
         "publication_date": "2026-12-18",
@@ -180,7 +190,7 @@ meta = {
              "affiliation": "Department of Civil Engineering, Potsdam University of Applied Sciences, Germany"},
         ],
         "keywords": ["cone penetration test", "CPT", "unsupervised soil classification",
-                     "Gaussian mixture model", "TabPFN", "conformal prediction",
+                     "Gaussian mixture model", "TabPFN", "hidden Markov model",
                      "offshore geotechnics", "open geodata", "reproducibility"],
         "license": "MIT",
         "access_right": "open",

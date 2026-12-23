@@ -100,6 +100,17 @@ def metrics(pred, target=y):
             "mae": float(mean_absolute_error(target[m], pred[m]))}
 
 
+
+def region_split(north, groups, frac=0.6):
+    """Region hold-out by whole locations: locations are ordered by northing and the
+    southern ones train until they hold `frac` of the samples; the rest are held out.
+    Replaces a per-sample cut that split location N10_24 across both sides (2026-12-22)."""
+    t = pd.DataFrame({"n": north, "g": groups}).groupby("g").n.agg(["median", "size"])
+    t = t.sort_values(["median"], kind="mergesort")
+    before = t["size"].cumsum() - t["size"]
+    train_locs = t.index[before < frac * len(north)]
+    return np.isin(groups, train_locs)
+
 # ------------------------------------------------------------- 1. leakage ladder
 print("\n=== 1. the leakage ladder (LightGBM, fines) ===")
 gl = np.unique(groups)
@@ -115,10 +126,9 @@ for tr_g, te_g in GroupKFold(n_splits=5).split(X, y, groups):
     folds.append((tr_g, te_g))
 ladder["B location split"] = metrics(run_folds(folds))
 
-# C: region hold-out (extrapolation: south half predicted from the north half)
-order = np.argsort(co[:, 1])
-tr = order[: int(0.6 * len(order))]
-te = order[int(0.6 * len(order)):]
+# C: region hold-out (extrapolation: the northern 40% of the samples predicted from the southern 60%)
+_trm = region_split(co[:, 1], groups)
+tr, te = np.where(_trm)[0], np.where(~_trm)[0]
 ladder["C region hold-out"] = metrics(run_folds([(tr, te)]))
 for k, v in ladder.items():
     print(f"  {k:20} R2={v['r2']:.3f}  MAE={v['mae']:.3f}")

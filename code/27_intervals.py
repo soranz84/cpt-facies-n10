@@ -144,10 +144,20 @@ print("\nnominal coverage = 90 %")
 print(agg.round(3).to_string(index=False))
 agg.to_csv(os.path.join(TAB, "prediction_intervals.csv"), index=False)
 
+
+def region_split(north, groups, frac=0.6):
+    """Region hold-out by whole locations: locations are ordered by northing and the
+    southern ones train until they hold `frac` of the samples; the rest are held out.
+    Replaces a per-sample cut that split location N10_24 across both sides (2026-12-22)."""
+    t = pd.DataFrame({"n": north, "g": groups}).groupby("g").n.agg(["median", "size"])
+    t = t.sort_values(["median"], kind="mergesort")
+    before = t["size"].cumsum() - t["size"]
+    train_locs = t.index[before < frac * len(north)]
+    return np.isin(groups, train_locs)
+
 # ------------------------------------------------- extrapolation: region hold-out
-print("\nregion hold-out (south predicted from north):")
-order = np.argsort(d.north.values)
-tr = np.zeros(len(d), bool); tr[order[: int(0.6 * len(order))]] = True
+print("\nregion hold-out (northern 40% predicted from southern 60%):")
+tr = region_split(d.north.values, groups)
 te = ~tr
 trl = np.unique(groups[tr]); rng = np.random.RandomState(0)
 cal = rng.choice(trl, 5, replace=False); ci = np.isin(groups, cal); fi = tr & ~ci

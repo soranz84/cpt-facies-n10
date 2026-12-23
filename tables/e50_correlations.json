@@ -1,0 +1,16 @@
+{
+  "n": 24,
+  "spearman_E50_Qtn": 0.557,
+  "p_E50_Qtn": 0.0047,
+  "spearman_E50_sveff": 0.042,
+  "p_E50_sveff": 0.8465,
+  "loglog_slope": 0.473,
+  "loglog_r2": 0.291,
+  "n_per_class": {
+    "1": 1,
+    "2": 15,
+    "3": 6,
+    "5": 1,
+    "6": 1
+  }
+}

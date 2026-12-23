@@ -17,8 +17,10 @@ TAB = os.path.join(OUT, "tables")
 PAPER = os.path.join(ROOT, "paper")
 
 
-def loo(df, y):
-    """Leave-one-location-out R2 for a categorical and for linear predictors."""
+def loo(df, y, inv=lambda v: v):
+    """Leave-one-location-out R2 (on the modelled scale) for categorical and linear
+    predictors; "mae" holds the mean absolute error back-transformed with inv to the
+    unit of the target (fines %, degrees, MPa)."""
     loc = df["loca"].values
 
     def cat(labels):
@@ -27,7 +29,7 @@ def loo(df, y):
             te = loc == L
             mu = pd.Series(y[~te]).groupby(pd.Series(labels[~te])).mean()
             p[te] = pd.Series(labels[te]).map(mu).fillna(y[~te].mean()).values
-        return 1 - np.sum((y - p) ** 2) / np.sum((y - y.mean()) ** 2)
+        return p
 
     def lin(x):
         p = np.empty(len(y))
@@ -35,18 +37,36 @@ def loo(df, y):
             te = loc == L
             b = np.polyfit(x[~te], y[~te], 1)
             p[te] = np.polyval(b, x[te])
-        return 1 - np.sum((y - p) ** 2) / np.sum((y - y.mean()) ** 2)
+        return p
 
     z = np.asarray(pd.cut(df.Ic.values, [0, 1.31, 2.05, 2.60, 2.95, 3.60, 9], labels=False), float)
-    return dict(n=len(df), classes=cat(np.asarray(df.facies, float)), zones=cat(z),
-                Ic=lin(df.Ic.values), logQtn=lin(np.log10(df.Qtn.values)))
+    preds = dict(classes=cat(np.asarray(df.facies, float)), zones=cat(z),
+                 zones1990=cat(zone1990(df)),
+                 Ic=lin(df.Ic.values), logQtn=lin(np.log10(df.Qtn.values)))
+    out = dict(n=len(df))
+    for k, p in preds.items():
+        out[k] = float(1 - np.sum((y - p) ** 2) / np.sum((y - y.mean()) ** 2))
+    out["mae"] = {k: float(np.mean(np.abs(inv(y) - inv(p)))) for k, p in preds.items()}
+    return out
+
+
+# zones 1-9 of the full Robertson (1990) chart, digitised (data/digitised/README.md)
+Z90 = np.load(os.path.join(ROOT, "data", "digitised", "robertson1990_zones.npz"))["zone"]
+
+
+def zone1990(df):
+    lf = np.clip(np.log10(df.Fr.values), -1, 1)
+    lq = np.clip(np.log10(df.Qtn.values), 0, 3)
+    iy = np.rint((3 - lq) / 3 * (Z90.shape[0] - 1)).astype(int)
+    ix = np.rint((lf + 1) / 2 * (Z90.shape[1] - 1)).astype(int)
+    return Z90[iy, ix].astype(float)
 
 
 rows = {}
 lab = pd.read_parquet(os.path.join(OUT, "lab_cpt.parquet"))
 lab["loca"] = lab["site"].astype(str)
 d = lab[lab.fines.notna() & lab.Ic.notna() & lab.Qtn.notna()].copy()
-rows["fines"] = loo(d, np.log10(d.fines.values + 0.5))
+rows["fines"] = loo(d, np.log10(d.fines.values + 0.5), inv=lambda v: 10 ** v - 0.5)
 
 mech = pd.read_parquet(os.path.join(OUT, "mech_cpt.parquet"))
 mech["loca"] = mech["site"].astype(str)
@@ -56,7 +76,7 @@ rows["phi"] = loo(d, d.phi_all.values)
 ps = pd.read_parquet(os.path.join(OUT, "ps_cpt.parquet")).copy()
 ps["loca"] = ps["loca"].astype(str)
 d = ps[ps.G0.notna() & ps.Ic.notna() & ps.Qtn.notna() & ps.facies.notna()].copy()
-rows["G0"] = loo(d, np.log10(d.G0.values))
+rows["G0"] = loo(d, np.log10(d.G0.values), inv=lambda v: 10 ** v)
 
 json.dump(rows, open(os.path.join(TAB, "class_predictors.json"), "w"), indent=2)
 print(rows)
@@ -71,7 +91,7 @@ for k in ("fines", "phi", "G0"):
 open(os.path.join(PAPER, "tab_predictors.tex"), "w", encoding="utf-8").write(
     "\\begin{tabular}{@{}lrrrrr@{}}\n\\toprule\n"
     "{\\textbf{target}} & {\\textbf{$n$}} & {\\textbf{mechanical classes}} & "
-    "{\\textbf{chart zones}} & {\\textbf{line on $I_c$}} & "
+    "{\\textbf{$I_c$ zones}} & {\\textbf{line on $I_c$}} & "
     "{\\textbf{line on $\\log Q_{tn}$}} \\\\\n\\midrule\n" + "\n".join(body) +
     "\n\\bottomrule\n\\end{tabular}\n")
 
@@ -98,7 +118,7 @@ for m in order:
     lines.append(f"{disp.get(m, m)} & {fmt(r.r2, r.r2_sd)} & {r.mae:.2f} \\\\")
 simple = json.load(open(os.path.join(TAB, "phi_benchmark_simple.json")))
 sname = {"mechanical classes": "six mechanical classes as categories",
-         "chart zones": "six chart zones as categories",
+         "chart zones": "six $I_c$ zones as categories",
          "linear on Ic": "linear fit on $I_c$",
          "linear on log Qtn": "linear fit on $\\log Q_{tn}$"}
 lines += ["\\midrule"]
