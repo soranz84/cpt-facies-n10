@@ -187,11 +187,14 @@ for rep in range(N_REPEAT):
         m = np.isfinite(p)
         results.append({"repeat": rep, "model": name,
                         "r2": r2_score(y[m], p[m]),
-                        "mae": float(np.mean(np.abs(y[m] - p[m])))})
+                        "mae": float(np.mean(np.abs(y[m] - p[m]))),
+                        # fines in %, target is log10(FC+1)
+                        "mae_phys": float(np.mean(np.abs(10.0 ** y[m] - 10.0 ** p[m])))})
 
 res = pd.DataFrame(results)
 agg = res.groupby("model").agg(r2=("r2", "mean"), r2_sd=("r2", "std"),
-                               mae=("mae", "mean")).reset_index()
+                               mae=("mae", "mean"),
+                               mae_phys=("mae_phys", "mean")).reset_index()
 print(agg.round(3).to_string(index=False))
 agg.to_csv(os.path.join(TAB, "gnn_benchmark.csv"), index=False)
 

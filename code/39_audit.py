@@ -168,6 +168,8 @@ def r2_of(X, y):
 
 
 out_f = {}
+NPERM = 1000                              # p resolvable down to 1/NPERM (2026-12-23)
+rng_f = np.random.RandomState(20261223)   # seeded: the permutations are reproducible
 for width in (1.0, 2.0, 5.0, 10.0):
     w["win"] = w.locid + "_" + (w.z // width).astype(int).astype(str)
     nun = w.groupby("win").facies.transform("nunique")
@@ -181,16 +183,18 @@ for width in (1.0, 2.0, 5.0, 10.0):
     r2_win = r2_of(W, ws.y.values)
     d_r2 = r2_of(np.column_stack([W, Z]), ws.y.values) - r2_win
     nulls = []
-    for _ in range(300):
+    for _ in range(NPERM):
         sh = ws.groupby("win").facies.transform(
-            lambda s: np.random.permutation(s.values))
+            lambda s: rng_f.permutation(s.values))
         Z2 = pd.get_dummies(pd.Series(sh.values), dtype=float).values
         nulls.append(r2_of(np.column_stack([W, Z2]), ws.y.values) - r2_win)
     nulls = np.array(nulls)
     p = float((nulls >= d_r2).mean())
     print(f"   partial R2 of facies after the window mean: {d_r2:6.3f}  "
           f"null {nulls.mean():6.3f} +- {nulls.std():.3f}  p={p:.3f}")
-    out_f[f"window_{width:g}m"] = dict(n=len(ws), partial=float(d_r2), p=p)
+    out_f[f"window_{width:g}m"] = dict(n=len(ws), partial=float(d_r2), p=p,
+                                       null_mean=float(nulls.mean()), null_sd=float(nulls.std()),
+                                       n_perm=NPERM)
 
 # within location, after a smooth depth trend
 L = pd.get_dummies(w["locid"], dtype=float).values
@@ -200,15 +204,17 @@ Z = pd.get_dummies(w.facies, dtype=float).values
 base = r2_of(np.column_stack([L, P]), w.y.values)
 d_r2 = r2_of(np.column_stack([L, P, Z]), w.y.values) - base
 nulls = []
-for _ in range(300):
-    sh = w.groupby("locid").facies.transform(lambda s: np.random.permutation(s.values))
+for _ in range(NPERM):
+    sh = w.groupby("locid").facies.transform(lambda s: rng_f.permutation(s.values))
     Z2 = pd.get_dummies(pd.Series(sh.values), dtype=float).values
     nulls.append(r2_of(np.column_stack([L, P, Z2]), w.y.values) - base)
 nulls = np.array(nulls)
 print(f"\nwithin location + 5th-order depth trend: partial R2 of facies {d_r2:6.3f} "
       f"| null {nulls.mean():6.3f} +- {nulls.std():.3f} | p={(nulls >= d_r2).mean():.3f}")
 out_f["within_location_depth_spline"] = dict(n=len(w), partial=float(d_r2),
-                                             p=float((nulls >= d_r2).mean()))
+                                             p=float((nulls >= d_r2).mean()),
+                                             null_mean=float(nulls.mean()),
+                                             null_sd=float(nulls.std()), n_perm=NPERM)
 rep["within_window"] = out_f
 
 print("\n" + "=" * 78)

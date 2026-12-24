@@ -131,10 +131,11 @@ for rep in range(N_REPEAT):
         share.append(float(np.corrcoef(Xtr[:, -1], ytr)[0, 1]))
     msk = np.isfinite(pred)
     res.append(dict(r2=r2_score(y1[msk], pred[msk]),
-                    mae=mean_absolute_error(y1[msk], pred[msk])))
+                    mae=mean_absolute_error(y1[msk], pred[msk]),
+                    mae_phys=mean_absolute_error(10 ** y1[msk] - 0.5, 10 ** pred[msk] - 0.5)))
 r = pd.DataFrame(res)
 row = dict(target="fines", model="fines|HGB + spatial IDW", r2=r.r2.mean(),
-           r2_sd=r.r2.std(), mae=r.mae.mean(), n=len(d1),
+           r2_sd=r.r2.std(), mae=r.mae.mean(), mae_phys=r.mae_phys.mean(), n=len(d1),
            n_loc=int(d1.loca.nunique()))
 print(f"HGB + corrected IDW: R2 = {row['r2']:.3f} +- {row['r2_sd']:.3f}  "
       f"MAE = {row['mae']:.3f}")
@@ -144,8 +145,8 @@ print(f"corr(IDW feature, target) inside training folds: {np.mean(share):+.3f} "
 # write the updated benchmark: replace the HGB row, drop the TabPFN duplicate
 bm = pd.read_csv(os.path.join(TAB, "model_benchmark.csv"))
 bm = bm[bm.model != "fines|TabPFN + spatial IDW"]
-bm.loc[bm.model == "fines|HGB + spatial IDW", ["r2", "r2_sd", "mae"]] = \
-    [row["r2"], row["r2_sd"], row["mae"]]
+bm.loc[bm.model == "fines|HGB + spatial IDW", ["r2", "r2_sd", "mae", "mae_phys"]] = \
+    [row["r2"], row["r2_sd"], row["mae"], row["mae_phys"]]
 
 # ------------------------------------------------------------------ G0 target
 ps = pd.read_parquet(os.path.join(OUT, "ps_cpt.parquet")).dropna(
@@ -183,17 +184,18 @@ for rep in range(N_REPEAT):
         share2.append(float(np.corrcoef(Xtr[:, -1], ytr)[0, 1]))
     msk = np.isfinite(pred)
     res2.append(dict(r2=r2_score(y2[msk], pred[msk]),
-                     mae=mean_absolute_error(y2[msk], pred[msk])))
+                     mae=mean_absolute_error(y2[msk], pred[msk]),
+                     mae_phys=mean_absolute_error(10 ** y2[msk], 10 ** pred[msk])))
 r2 = pd.DataFrame(res2)
 row2 = dict(target="G0", model="G0|HGB + spatial IDW", r2=r2.r2.mean(),
-            r2_sd=r2.r2.std(), mae=r2.mae.mean(), n=len(ps),
+            r2_sd=r2.r2.std(), mae=r2.mae.mean(), mae_phys=r2.mae_phys.mean(), n=len(ps),
             n_loc=int(ps.loca.nunique()))
 print(f"G0 + corrected IDW: R2 = {row2['r2']:.3f} +- {row2['r2_sd']:.3f}  "
       f"MAE = {row2['mae']:.3f}")
 print(f"corr(IDW feature, target) inside training folds: {np.mean(share2):+.3f} "
       f"(sd {np.std(share2):.3f})")
-bm.loc[bm.model == "G0|HGB + spatial IDW", ["r2", "r2_sd", "mae"]] = \
-    [row2["r2"], row2["r2_sd"], row2["mae"]]
+bm.loc[bm.model == "G0|HGB + spatial IDW", ["r2", "r2_sd", "mae", "mae_phys"]] = \
+    [row2["r2"], row2["r2_sd"], row2["mae"], row2["mae_phys"]]
 bm.to_csv(os.path.join(TAB, "model_benchmark.csv"), index=False)
 json.dump(dict(fines=row, G0=row2), open(os.path.join(TAB, "model_benchmark_idw.json"), "w"),
           indent=2)

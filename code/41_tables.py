@@ -25,23 +25,27 @@ def w(name, text):
 
 
 # ---------------------------------------------------------------- within window
-# the permuted null for each window is recorded in the audit run of 2026-12-18
-NULL = {"window_5m": "0.018 $\\pm$ 0.012", "window_10m": "0.011 $\\pm$ 0.008"}
+# null mean and spread and p come from the seeded permutation test in 39_audit.py
+
+
+def pfmt(d):
+    return (f"$<{1 / d['n_perm']:.3f}$" if d["p"] == 0 else f"{d['p']:.2f}")
+
+
 rows = []
-for key, label in (("window_5m", r"\SI{5}{\metre} window"),
-                   ("window_10m", r"\SI{10}{\metre} window")):
+for key, label in (("window_2m", r"\SI{2}{\metre} window"),
+                   ("window_5m", r"\SI{5}{\metre} window"),
+                   ("window_10m", r"\SI{10}{\metre} window"),
+                   ("within_location_depth_spline", "borehole and depth polynomial")):
     if key in a["within_window"]:
         d = a["within_window"][key]
         rows.append(f"{label} & {d['n']} & {d['partial']:.3f} & "
-                    f"{NULL[key]} & $<0.001$ \\\\")
-d = a["within_window"]["within_location_depth_spline"]
-rows.append(f"location and depth trend & {d['n']} & {d['partial']:.3f} & "
-            f"0.009 $\\pm$ 0.005 & $<0.001$ \\\\")
+                    f"{d['null_mean']:.3f} $\\pm$ {d['null_sd']:.3f} & {pfmt(d)} \\\\")
 
 w("tab_window.tex", r"""\begin{tabular}{@{}lrrrc@{}}
 \toprule
 {\textbf{control that removes the depth trend}} & {\textbf{$n$}} &
-{\textbf{partial $R^2$}} & {\textbf{permuted null}} & {\textbf{$p$}} \\
+{\textbf{added $R^2$}} & {\textbf{shuffled classes}} & {\textbf{$p$}} \\
 \midrule
 """ + "\n".join(rows) + r"""
 \bottomrule

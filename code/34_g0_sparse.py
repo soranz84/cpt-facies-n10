@@ -98,7 +98,7 @@ def train(cls,Xs,te_mask,seed=0,ep=150):
     m.eval()
     with torch.no_grad(): return m(Xt,ei,ej,deg).numpy()[np.asarray(te_mask)]
 
-res={k:[] for k in ("TabPFN","GCN","GAT")}
+res={k:[] for k in ("TabPFN","GCN","GAT")}; mae={k:[] for k in res}
 for rep in range(N_REPEAT):
     pred={k:np.full(len(y),np.nan) for k in res}
     for f in np.array_split(np.random.RandomState(rep).permutation(np.unique(g)),N_FOLD):
@@ -111,7 +111,8 @@ for rep in range(N_REPEAT):
         print("  fold done %4.0fs" % (time.time()-t0), flush=True)
     for k in res:
         m=np.isfinite(pred[k]); res[k].append(r2_score(y[m],pred[k][m]))
+        mae[k].append(float(np.mean(np.abs(10**y[m]-10**pred[k][m]))))  # MPa
     print("repeat",rep,{k:round(v[-1],3) for k,v in res.items()},flush=True)
-rows=[{"model":k,"r2":float(np.mean(v)),"r2_sd":float(np.std(v))} for k,v in res.items()]
+rows=[{"model":k,"r2":float(np.mean(v)),"r2_sd":float(np.std(v)),"mae_phys":float(np.mean(mae[k]))} for k,v in res.items()]
 pd.DataFrame(rows).to_csv(os.path.join(TAB,"g0_extra_models.csv"),index=False)
 print(pd.DataFrame(rows).round(3).to_string(index=False))
