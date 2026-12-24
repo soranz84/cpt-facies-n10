@@ -2,7 +2,7 @@
 
     python analysis/46_pred_tables.py
 
-writes paper/tab_predictors.tex  (three targets x four predictors, leave-one-location-out)
+writes paper/tab_predictors.tex  (three targets x five predictors, R2 and MAE, leave-one-location-out)
 and    paper/tab_phi.tex         (model benchmark for the friction angle, from 44_phi_benchmark)
 """
 import json
@@ -81,19 +81,30 @@ rows["G0"] = loo(d, np.log10(d.G0.values), inv=lambda v: 10 ** v)
 json.dump(rows, open(os.path.join(TAB, "class_predictors.json"), "w"), indent=2)
 print(rows)
 
-names = {"fines": "fines content", "phi": "friction angle",
-         "G0": r"$\log_{10} G_0$"}
-body = []
-for k in ("fines", "phi", "G0"):
+# ---- single-column table: R2 and MAE of five predictors, grouped by target (2026-12-23)
+blocks = [("fines", "fines content", r"\%", 1), ("phi", "friction angle", r"$^\circ$", 2),
+          ("G0", "small-strain modulus", "MPa", 1)]
+preds = [("classes", r"mechanical classes"),
+         ("zones", r"six $I_c$ zones"), ("zones1990", r"nine zones, full chart"),
+         ("Ic", r"line on $I_c$"), ("logQtn", r"line on $\log Q_{tn}$")]
+lines = []
+for k, title, unit, dec in blocks:
     r = rows[k]
-    body.append(f"{names[k]} & {r['n']} & {r['classes']:.3f} & {r['zones']:.3f} & "
-                f"{r['Ic']:.3f} & {r['logQtn']:.3f} \\\\")
+    r2 = {p: r[p] for p, _ in preds}
+    mae = {p: r["mae"][p] for p, _ in preds}
+    b2, bm = max(r2, key=r2.get), min(mae, key=mae.get)
+    lines.append(r"\midrule" if lines else "")
+    lines.append(r"\multicolumn{3}{@{}l}{\textit{" + title + "}, $n=" +
+                 f"{r['n']:,}".replace(",", r"\,") + "$, MAE in " + unit + r"} \\")
+    for p, lbl in preds:
+        v2 = f"{r2[p]:.3f}"; vm = f"{mae[p]:.{dec}f}"
+        if p == b2: v2 = r"\textbf{" + v2 + "}"
+        if p == bm: vm = r"\textbf{" + vm + "}"
+        lines.append(rf"\quad {lbl} & {v2} & {vm} \\")
 open(os.path.join(PAPER, "tab_predictors.tex"), "w", encoding="utf-8").write(
-    "\\begin{tabular}{@{}lrrrrr@{}}\n\\toprule\n"
-    "{\\textbf{target}} & {\\textbf{$n$}} & {\\textbf{mechanical classes}} & "
-    "{\\textbf{$I_c$ zones}} & {\\textbf{line on $I_c$}} & "
-    "{\\textbf{line on $\\log Q_{tn}$}} \\\\\n\\midrule\n" + "\n".join(body) +
-    "\n\\bottomrule\n\\end{tabular}\n")
+    "\\begin{tabular}{@{}lrr@{}}\n\\toprule\n"
+    "\\textbf{predictor} & {\\textbf{$R^2$}} & {\\textbf{MAE}} \\\\\n\\midrule\n"
+    + "\n".join(l for l in lines if l) + "\n\\bottomrule\n\\end{tabular}\n")
 
 # ---- friction-angle benchmark table
 b = pd.read_csv(os.path.join(TAB, "phi_benchmark.csv"))

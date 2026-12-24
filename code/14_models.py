@@ -194,13 +194,16 @@ def cv_regression(model_factory, d, y, cols, name, spatial=False, repeats=N_REPE
             m.fit(sc.transform(Xtr), ytr)
             pred[te] = m.predict(sc.transform(Xte))
         msk = np.isfinite(pred)
+        # MAE in physical units: G0 in MPa (target log10 G0), fines in % (log10 FC+1)
+        inv = (lambda v: 10.0 ** v) if name.startswith("G0") else (lambda v: 10.0 ** v - 1.0)
         res.append({"r2": r2_score(y[msk], pred[msk]),
-                    "mae": mean_absolute_error(y[msk], pred[msk])})
+                    "mae": mean_absolute_error(y[msk], pred[msk]),
+                    "mae_phys": mean_absolute_error(inv(y[msk]), inv(pred[msk]))})
     r = pd.DataFrame(res)
     print(f"  {name:30} R2={r.r2.mean():+.3f} +-{r.r2.std():.3f}   MAE={r.mae.mean():.3f}")
     return {"target": name.split("|")[0], "model": name, "r2": r.r2.mean(),
-            "r2_sd": r.r2.std(), "mae": r.mae.mean(), "n": len(d),
-            "n_loc": int(d.loca.nunique())}
+            "r2_sd": r.r2.std(), "mae": r.mae.mean(), "mae_phys": r.mae_phys.mean(),
+            "n": len(d), "n_loc": int(d.loca.nunique())}
 
 
 def cv_classification(model_factory, d, y, cols, name, repeats=N_REPEAT):

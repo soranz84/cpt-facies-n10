@@ -10,7 +10,7 @@ Code, derived tables and independent audit for
 
 | folder | content |
 |---|---|
-| `code/` | the full processing chain, `01_parse.py` to `53_hmm_layers.py`, in the order given below |
+| `code/` | the full processing chain, `01_parse.py` to `54_bench_simple.py`, in the order given below |
 | `tables/` | every table and diagnostic number that the paper reports, as CSV and JSON |
 | `audit/` | the independent re-derivation of the headline numbers (`39_audit.py`, `k_sensitivity.csv`) |
 | `data-derived/` | interval-level tables produced by the chain (parquet, CSV, JSON) |
@@ -58,6 +58,7 @@ python 08_mech.py 09_mechfigs.py 10_mechtables.py
 python 11_pslog.py 12_psfigs.py 13_pstables.py
 python 14_models.py       # benchmark (slow: TabPFN in every fold)
 python 15_geomodel.py 16_gnn.py 17_modelfigs.py 18_model_tables.py
+python 34_g0_sparse.py     # TabPFN and graph networks on G0 (slow)
 python 19_borrowed.py 21_sequence.py 22_transfer.py 23_n102.py
 python 24_cnn.py 25_multitask.py 27_intervals.py 29_fem_parameters.py
 python 30_tugraz.py 35_felic_transfer.py 36_felic_other.py
@@ -66,6 +67,7 @@ python 42_idw_fix.py      # spatial-IDW rows, leave-one-sounding-out
 python 44_phi_benchmark.py 45_class_predictors.py 46_pred_tables.py
 python 47_material_library.py   # class parameter table
 python 41_tables.py       # tab_window.tex, tab_ksens.tex
+python 54_bench_simple.py  # simple predictors on fines and G0, benchmark folds
 python 49_paper_tables.py # tab_bench, tab_intervals, tab_facies, tab_graz, tab_fewshot
 python 50_window_sensitivity.py   # depth window of the cone-laboratory pairing
 python 51_robertson2016_check.py  # classes on the updated chart of Robertson (2016)

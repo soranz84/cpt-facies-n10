@@ -36,43 +36,89 @@ def write(name, body):
 
 
 # ----------------------------------------------------------------- tab_bench
+# One table for the three targets: fines content, G0 and friction angle, R2 and MAE each.
+# R2 of fines and G0 is on the log scale of the fitted target; MAE is back-transformed.
 mb = pd.read_csv(os.path.join(TAB, "model_benchmark.csv"))
 g0x = pd.read_csv(os.path.join(TAB, "g0_extra_models.csv")).set_index("model")
 gnn = pd.read_csv(os.path.join(TAB, "gnn_benchmark.csv")).set_index("model")
 idw = json.load(open(os.path.join(TAB, "model_benchmark_idw.json")))
+phb = pd.read_csv(os.path.join(TAB, "phi_benchmark.csv"))
+phs = json.load(open(os.path.join(TAB, "phi_benchmark_simple.json")))
+smp = json.load(open(os.path.join(TAB, "bench_simple.json")))
 
 
 def mbv(target, name):
     r = mb[mb.model == f"{target}|{name}"].iloc[0]
-    return r.r2, r.r2_sd
+    return r.r2, r.r2_sd, r.mae_phys
 
 
-def cell(v):
-    r2, sd = v
-    s = f(r2, 3)
-    s = f"${s.replace('$-$', '-')}$" if r2 < 0 else s
-    return f"{s} $\\pm$ {f(sd, 3)}"
+def phv(name):
+    r = phb[phb.model == f"phi|{name}"].iloc[0]
+    return r.r2, r.r2_sd, r.mae
 
 
-rows = [
-    ("Ridge (linear)", mbv("fines", "Ridge (linear)"), mbv("G0", "Ridge (linear)")),
-    ("Random forest (400 trees)", mbv("fines", "Random forest"), mbv("G0", "Random forest")),
-    ("Histogram gradient boosting", mbv("fines", "Hist gradient boosting"), mbv("G0", "Hist gradient boosting")),
-    ("LightGBM", mbv("fines", "LightGBM"), mbv("G0", "LightGBM")),
-    ("XGBoost", mbv("fines", "XGBoost"), mbv("G0", "XGBoost")),
-    ("ANN (MLP 64--32)", mbv("fines", "ANN (MLP 64-32)"), mbv("G0", "ANN (MLP 64-32)")),
-    ("TabPFN (pre-trained transformer)", mbv("fines", "TabPFN (foundation model)"),
-     (g0x.loc["TabPFN", "r2"], g0x.loc["TabPFN", "r2_sd"])),
-    ("boosting + spatial IDW", (idw["fines"]["r2"], idw["fines"]["r2_sd"]),
-     (idw["G0"]["r2"], idw["G0"]["r2_sd"])),
-    ("GCN (graph, $k$=6)", (gnn.loc["GCN", "r2"], gnn.loc["GCN", "r2_sd"]),
-     (g0x.loc["GCN", "r2"], g0x.loc["GCN", "r2_sd"])),
-    ("GAT (graph attention)", (gnn.loc["GAT", "r2"], gnn.loc["GAT", "r2_sd"]),
-     (g0x.loc["GAT", "r2"], g0x.loc["GAT", "r2_sd"])),
+def rec(dct):
+    return dct["r2"], dct["r2_sd"], dct.get("mae_phys", dct.get("mae"))
+
+
+NONE = None
+learners = [
+    ("Ridge (linear)", "Ridge (linear)"),
+    ("Random forest (400 trees)", "Random forest"),
+    ("Histogram gradient boosting", "Hist gradient boosting"),
+    ("LightGBM", "LightGBM"),
+    ("XGBoost", "XGBoost"),
+    ("ANN (MLP 64--32)", "ANN (MLP 64-32)"),
 ]
-body = ("\\begin{tabular}{@{}lrr@{}}\n\\toprule\n\\textbf{model} & {\\textbf{fines $R^2$}} & "
-        "{\\textbf{$G_0$ $R^2$}} \\\\\n\\midrule\n")
-body += "".join(f"{n} & {cell(a)} & {cell(b)} \\\\\n" for n, a, b in rows)
+blocks = [[(lbl, mbv("fines", k), mbv("G0", k), phv(k)) for lbl, k in learners]
+          + [("TabPFN (pre-trained transformer)", mbv("fines", "TabPFN (foundation model)"),
+              (g0x.loc["TabPFN", "r2"], g0x.loc["TabPFN", "r2_sd"], g0x.loc["TabPFN", "mae_phys"]),
+              phv("TabPFN (foundation model)"))],
+          [("boosting + spatial IDW", rec(idw["fines"]), rec(idw["G0"]), NONE),
+           ("GCN (graph, $k$=6)",
+            (gnn.loc["GCN", "r2"], gnn.loc["GCN", "r2_sd"], gnn.loc["GCN", "mae_phys"]),
+            (g0x.loc["GCN", "r2"], g0x.loc["GCN", "r2_sd"], g0x.loc["GCN", "mae_phys"]), NONE),
+           ("GAT (graph attention)",
+            (gnn.loc["GAT", "r2"], gnn.loc["GAT", "r2_sd"], gnn.loc["GAT", "mae_phys"]),
+            (g0x.loc["GAT", "r2"], g0x.loc["GAT", "r2_sd"], g0x.loc["GAT", "mae_phys"]), NONE)],
+          [(lbl, rec(smp["fines"][k]), rec(smp["G0"][k]), rec(phs[k])) for lbl, k in (
+              ("six mechanical classes as categories", "mechanical classes"),
+              ("six $I_c$ zones as categories", "chart zones"),
+              ("line on $I_c$", "linear on Ic"),
+              ("line on $\\log Q_{tn}$", "linear on log Qtn"))]]
+
+MAE_ND = (1, 0, 2)          # decimals: fines %, G0 MPa, phi degrees
+allrows = [r for blk in blocks for r in blk]
+best_r2 = [max(r[1 + j][0] for r in allrows if r[1 + j]) for j in range(3)]
+best_mae = [min(r[1 + j][2] for r in allrows if r[1 + j]) for j in range(3)]
+
+
+def num(x, nd):
+    s = f(x, nd)
+    return s
+
+
+def cells(v, j):
+    if v is None:
+        return "-- & --"
+    r2, sd, mae = v
+    a = f"{num(r2, 3)} $\\pm$ {f(sd, 3)}"
+    m = num(mae, MAE_ND[j])
+    if f(r2, 3) == f(best_r2[j], 3):
+        a = "\\textbf{" + a + "}"
+    if f(mae, MAE_ND[j]) == f(best_mae[j], MAE_ND[j]):
+        m = "\\textbf{" + m + "}"
+    return f"{a} & {m}"
+
+
+body = ("\\begin{tabular}{@{}lrrrrrr@{}}\n\\toprule\n"
+        " & \\multicolumn{2}{c}{\\textbf{fines content}} & \\multicolumn{2}{c}{\\textbf{$G_0$}}"
+        " & \\multicolumn{2}{c}{\\textbf{$\\varphi'$}} \\\\\n"
+        "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(l){6-7}\n"
+        "\\textbf{model} & {$R^2$} & {MAE [\\%]} & {$R^2$} & {MAE [MPa]} & {$R^2$} & {MAE [$^\\circ$]} \\\\\n")
+for blk in blocks:
+    body += "\\midrule\n"
+    body += "".join(f"{n} & {cells(a, 0)} & {cells(b, 1)} & {cells(c, 2)} \\\\\n" for n, a, b, c in blk)
 body += "\\bottomrule\n\\end{tabular}\n"
 write("tab_bench.tex", body)
 
