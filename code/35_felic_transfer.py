@@ -85,3 +85,8 @@ print("Felic records per class:", pd.Series(fac_te).value_counts().sort_index().
 t=pd.DataFrame(out).T.round(3)
 print(t.to_string())
 t.to_csv(os.path.join(TAB,"felic_transfer.csv"))
+# per-record table for the figure: assigned class, measured angle, N-10.1 class median
+pd.DataFrame({"sounding": g2, "facies": fac_te, "phi": y2,
+              "phi_class_median": med.reindex(fac_te).values,
+              "Qtn": d["Qtn"].values[ok]}).to_csv(os.path.join(TAB, "felic_records.csv"), index=False)
+m[["site", "facies", "phi_all"]].to_csv(os.path.join(TAB, "n101_phi_records.csv"), index=False)

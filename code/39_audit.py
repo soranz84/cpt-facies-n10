@@ -275,26 +275,27 @@ rep["transfer"] = dict(mae=dict(local=tr_["N-10.2 only (grouped CV)"]["mae"],
                                     float(np.percentile(boot, 97.5))])
 
 print("\n" + "=" * 78)
-print("I. TU Graz: chance-corrected agreement")
+print("I. TU Graz: does the class ordering follow the described groups?")
 print("=" * 78)
 tz = json.load(open(os.path.join(TAB, "tugraz_transfer.json")))
-comp = pd.DataFrame({int(k): v for k, v in tz["composition"].items()}).T
+comp = pd.DataFrame({int(k): v for k, v in tz["composition"].items()}).T.sort_index()
 comp = comp.div(comp.sum(axis=1), axis=0)
 comp.index = comp.index.astype(int)
 comp.columns = comp.columns.astype(int)
-print("composition (rows = described class 1 gravel .. 7 clay, cols = F1..F6):")
+# groups of Oberhollenzer et al. (2021), Data in Brief 34:106618, Table 3:
+# 1 gravel, 2 organic soil, 3 organic sand, 4 gravelly sand, 5 silty sand, 6 sandy silt,
+# 7 clay and silt. Groups 2 and 3 are organic and lie outside the grain-size sequence.
+print("composition (rows = described group 1..7, cols = MC1..MC6):")
 print((100 * comp).round(1).to_string())
-pred = comp.values.argmax(axis=1) + 1
-true = comp.index.values
-print(f"\nmajority facies per class: {dict(zip(true, pred))}")
-print(f"chance-corrected agreement (Cohen kappa): {cohen_kappa_score(true, pred):+.3f}")
-print(f"always-predict-F1 baseline: {100*comp[1].sum()/len(comp):.1f}% of classes; "
-      f"observed majority-facies accuracy {100*tz['accuracy_majority']:.1f}%")
-# probability that a random pair of described classes is ordered correctly
-med = comp.apply(lambda r: np.sum(r.values * np.arange(1, 7)), axis=1)  # expected facies index
-pairs = [(i, j) for i in range(len(med)) for j in range(i + 1, len(med))]
-ok = sum(1 for i, j in pairs if (med.iloc[j] - med.iloc[i]) > 0)
-print(f"class pairs ordered as grain size implies: {ok}/{len(pairs)} = {ok/len(pairs):.2f}")
+mean_idx = comp.apply(lambda r: float(np.sum(r.values * np.arange(1, 7))), axis=1)
+print("mean class index per group:", mean_idx.round(2).to_dict())
+SEQ = [1, 4, 5, 6, 7]                     # coarse -> fine, organic groups excluded
+pairs = [(a, b) for i, a in enumerate(SEQ) for b in SEQ[i + 1:]]
+ok = sum(1 for a, b in pairs if mean_idx[a] > mean_idx[b])   # coarser group is stiffer
+print(f"grain-size pairs in which the coarser group has the higher mean class index: "
+      f"{ok}/{len(pairs)}")
+soft = 100 * (comp[1] + comp[2])
+print("share in MC1+MC2 per group [%]:", soft.round(0).to_dict())
 print(f"per-basin majority accuracy range: {100*tz['accuracy_majority']:.0f}% overall")
 pb = pd.read_csv(os.path.join(TAB, "graz_per_basin.csv"))
 print(f"  across basins: {100*pb.acc.min():.0f}% to {100*pb.acc.max():.0f}%  "
@@ -307,8 +308,9 @@ print(f"gravel (OC1) into F5+F6: {100*(oc1[5]+oc1[6]):.0f}% (paper says 40%, "
       f"which is the F6 column alone)")
 oc7 = comp.loc[7]
 print(f"clay-silt (OC7) into F1+F2: {100*(oc7[1]+oc7[2]):.0f}% (paper says 96%)")
-rep["graz"] = dict(kappa=float(cohen_kappa_score(true, pred)),
+rep["graz"] = dict(mean_class_index={int(k): float(v) for k, v in mean_idx.items()},
                    ordered_pairs=ok, n_pairs=len(pairs),
+                   share_mc1_mc2={int(k): float(v) for k, v in soft.items()},
                    acc_min=float(pb.acc.min()), acc_max=float(pb.acc.max()),
                    share_min=float(pb.shareF1F2.min()), share_max=float(pb.shareF1F2.max()),
                    gravel_f5f6=float(oc1[5] + oc1[6]))

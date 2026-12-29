@@ -15,7 +15,9 @@ from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
 from sklearn.preprocessing import StandardScaler
 
 RNG0 = 0
-ROOT = r"C:\Users\h873d\Documents\pi\boregsa\data"
+# the archive of a separate project, expected next to this repository
+ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                    "boregsa", "data")
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                    "analysis", "out", "tables")
 

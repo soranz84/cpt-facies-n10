@@ -141,6 +141,7 @@ pred = np.full(len(lab2), np.nan)
 nf = max(3, lab2.loca.nunique())   # leave-one-location-out
 for tr_i, te_i in GroupKFold(n_splits=nf).split(lab2, groups=lab2.loca):
     pred[te_i] = fit_predict(lab2.iloc[tr_i], lab2.iloc[te_i])
+pred_local = pred.copy()
 res["N-10.2 only (grouped CV)"] = {"r2": r2_score(lab2.fines, pred),
                                    "mae": mean_absolute_error(lab2.fines, pred),
                                    "n": len(lab2)}
@@ -163,6 +164,9 @@ for tr_i, te_i in GroupKFold(n_splits=nf).split(lab2, groups=lab2.loca):
 res["N-10.1 + N-10.2 (grouped CV)"] = {"r2": r2_score(lab2.fines, pred),
                                        "mae": mean_absolute_error(lab2.fines, pred),
                                        "n": len(lab2)}
+pd.DataFrame({"loca": lab2.loca.values, "z": lab2.z.values, "fines": lab2.fines.values,
+              "facies": lab2.facies.values, "local": pred_local, "transfer": p,
+              "pooled": pred}).to_csv(os.path.join(TAB, "n102_predictions.csv"), index=False)
 # 4. baseline of the target mean
 res["mean predictor"] = {"r2": 0.0, "mae": float(np.mean(np.abs(
     lab2.fines - lab2.fines.mean()))), "n": len(lab2)}

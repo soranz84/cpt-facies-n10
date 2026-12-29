@@ -66,6 +66,9 @@ out = {"rows": int(len(lab)), "tests": int(lab.ID.nunique()),
                         lab.facies.value_counts(normalize=True).items()},
        "accuracy_majority": acc, "ari": ari, "spearman": spear,
        "median_Ic_by_class": {int(k): float(v) for k, v in med_ic.items()},
+       "Ic_quantiles_by_class": {int(k): {str(q): float(g.Ic.quantile(q)) for q in
+                                          (0.05, 0.25, 0.5, 0.75, 0.95)}
+                                 for k, g in lab.groupby("oc")},
        "composition": {int(o): {int(f): float(v) for f, v in row.items()}
                        for o, row in ct.iterrows()}}
 with open(os.path.join(TAB, "tugraz_transfer.json"), "w") as fh:

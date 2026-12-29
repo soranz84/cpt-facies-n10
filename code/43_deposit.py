@@ -28,6 +28,9 @@ DIRS = {
     "data-digitised": [os.path.join(ROOT, "data", "digitised", "*")],
 }
 
+# row-level records of a third-party archive: never staged
+EXCLUDE = {"felic_records.csv"}
+
 # the deposit directory is itself a git repository: clean its contents, keep .git
 if os.path.isdir(DEP):
     for sub in DIRS:
@@ -40,6 +43,8 @@ for sub, patterns in DIRS.items():
     os.makedirs(os.path.join(DEP, sub), exist_ok=True)
     for pat in patterns:
         for f in sorted(glob.glob(pat)):
+            if os.path.basename(f) in EXCLUDE:
+                continue
             shutil.copy2(f, os.path.join(DEP, sub))
             n += 1
 
@@ -55,15 +60,16 @@ Code, derived tables and independent audit for
 
 | folder | content |
 |---|---|
-| `code/` | the full processing chain, `01_parse.py` to `54_bench_simple.py`, in the order given below |
+| `code/` | the full processing chain, `01_parse.py` to `58_e50_drained.py`, in the order given below |
 | `tables/` | every table and diagnostic number that the paper reports, as CSV and JSON |
 | `audit/` | the independent re-derivation of the headline numbers (`39_audit.py`, `k_sensitivity.csv`) |
 | `data-derived/` | interval-level tables produced by the chain (parquet, CSV, JSON) |
 | `data-digitised/` | the zones of the Robertson (1990) chart, digitised from Robertson (2016, Fig. 2), with a README on the method |
 
 `data-derived/` holds the interval-level tables the scripts produce (`features.parquet`,
-`lab_cpt.parquet`, `mech_cpt.parquet`, `ps_cpt.parquet`, `geol_facies.parquet` and the site
-inventory). With those present, every table in the paper can be rebuilt without the raw
+`lab_cpt.parquet`, `mech_cpt.parquet`, `ps_cpt.parquet`, `geol_facies.parquet`,
+`hmm_layers.parquet`, the logged layer tops `geol_tops.csv`, the per-specimen triaxial values
+`e50_specimens.csv` and the site inventory). With those present, every table in the paper can be rebuilt without the raw
 archives, and `40_figures.py` regenerates the figures locally. The manuscript source and the
 figures are not part of this record. The raw archives themselves are not redistributed: they belong to the Bundesamt
 für Seeschifffahrt und Hydrographie (BSH), to TU Graz and to the archive of Felić et al.,
@@ -93,6 +99,13 @@ The MD5 of the N-10.1 CPT archive used here is `7c3b6ae21b46615d0aa950c5fc98c9ec
 
 ## Reproducing the paper
 
+The scripts expect the working layout, not the folders of this record. Copy `code/` to
+`analysis/`, `data-derived/` to `analysis/out/`, `tables/` to `analysis/out/tables/`,
+`audit/` to `analysis/out/audit/`, `data-digitised/` to `data/digitised/`, and create an empty `paper/figs/`.
+Scripts 56 and 58 read the raw archives if they are present and the deposited extracts if not. The site map (`fig01_site` in `40_figures.py`) needs the raw N-10.2
+archive; every other figure is drawn from this record.
+`22_transfer.py` needs a separate archive that is not part of the paper.
+
 ```bash
 python 01_parse.py        # AGS4 -> out/cpt_rows.parquet + QC
 python 02_cluster.py      # normalisation, SBT, Gaussian mixture: six mechanical classes
@@ -106,10 +119,11 @@ python 15_geomodel.py 16_gnn.py 17_modelfigs.py 18_model_tables.py
 python 34_g0_sparse.py     # TabPFN and graph networks on G0 (slow)
 python 19_borrowed.py 21_sequence.py 22_transfer.py 23_n102.py
 python 24_cnn.py 25_multitask.py 27_intervals.py 29_fem_parameters.py
-python 30_tugraz.py 35_felic_transfer.py 36_felic_other.py
+python 30_tugraz.py 32_transfer_detail.py 35_felic_transfer.py 36_felic_other.py
 python 39_audit.py        # re-derives every headline number from out/
 python 42_idw_fix.py      # spatial-IDW rows, leave-one-sounding-out
 python 44_phi_benchmark.py 45_class_predictors.py 46_pred_tables.py
+python 58_e50_drained.py        # drained E50 from the CID records
 python 47_material_library.py   # class parameter table
 python 41_tables.py       # tab_window.tex, tab_ksens.tex
 python 54_bench_simple.py  # simple predictors on fines and G0, benchmark folds
@@ -118,7 +132,10 @@ python 50_window_sensitivity.py   # depth window of the cone-laboratory pairing
 python 51_robertson2016_check.py  # classes on the updated chart of Robertson (2016)
 python 52_g0_robertson.py         # Robertson (2009) G0 correlations against the measurements
 python 53_hmm_layers.py           # hidden Markov layering of the class logs (~15 min)
+python 55_diagnostics.py          # learning curve and residual variogram
+python 56_ground_units.py         # ground units, their parameters and leave-one-out tests (~3 min)
 python 40_figures.py      # the figures of the paper  -> paper/figs
+python 57_ground_figure.py        # figure of the ground model
 # optional: 48_dedup_sensitivity.py compares two treatments of duplicate depths (~8 min)
 # 40_figures.py, 46_pred_tables.py and 51-53 expect data/digitised/ (this record: data-digitised/)
 ```
@@ -202,7 +219,7 @@ meta = {
         "related_identifiers": [],
     }
 }
-json.dump(meta, open(os.path.join(DEP, "zenodo_metadata.json"), "w"), indent=2, ensure_ascii=False)
+json.dump(meta, open(os.path.join(DEP, "zenodo_metadata.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 
 total = sum(os.path.getsize(os.path.join(r, f))
             for r, _, fs in os.walk(DEP) for f in fs)

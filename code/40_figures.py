@@ -679,82 +679,37 @@ def fig04_validation():
 
 # ------------------------------------------------------------------ fig 5
 def fig05_models():
-    """Model benchmark, learning curve and the variogram screen."""
-    bm = pd.read_csv(os.path.join(TAB, "model_benchmark.csv"))
-    gnn = pd.read_csv(os.path.join(TAB, "gnn_benchmark.csv"))
-    g0x = pd.read_csv(os.path.join(TAB, "g0_extra_models.csv"))
-    lc = pd.read_csv(os.path.join(TAB, "learning_curve.csv"))
-    vg = pd.read_csv(os.path.join(TAB, "resid_variogram.csv"))
+    """Residual variogram (TabPFN, random forest) and learning curve (random forest), fines."""
+    lc = pd.read_csv(os.path.join(TAB, "learning_curve_rf.csv"))
+    vg = pd.read_csv(os.path.join(TAB, "resid_variogram_models.csv"))
 
-    rename = {"Ridge (linear)": "Ridge", "Hist gradient boosting": "hist. grad. boosting",
-              "ANN (MLP 64-32)": "ANN 64-32", "TabPFN (foundation model)": "TabPFN",
-              "HGB + spatial IDW": "boosting + IDW"}
-
-    def tidy(target):
-        r = bm[bm.target == target].copy()
-        r["model"] = r.model.str.split("|").str[-1].replace(rename)
-        # the "TabPFN + spatial IDW" row is the zero-variance artefact of the audit
-        return r[~r.model.str.contains("TabPFN \+ spatial")]
-
-    f1, f2 = tidy("fines"), tidy("G0")
-    # add the graph models and the G0 TabPFN from the extra tables
-    f1 = pd.concat([f1, pd.DataFrame([dict(model="GCN", r2=gnn.r2[0], r2_sd=gnn.r2_sd[0]),
-                                      dict(model="GAT", r2=gnn.r2[1], r2_sd=gnn.r2_sd[1])])])
-    f2 = pd.concat([f2, g0x.rename(columns={})])
-
-    fig = plt.figure(figsize=(COL2, 2.55))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.55, 1.0, 1.0], wspace=0.46)
+    fig = plt.figure(figsize=(COL2 * 0.72, 2.45))
+    gs = fig.add_gridspec(1, 2, wspace=0.42)
 
     ax = fig.add_subplot(gs[0])
-    order = ["Ridge", "Random forest", "hist. grad. boosting", "LightGBM", "XGBoost",
-             "ANN 64-32", "TabPFN", "boosting + IDW", "GCN", "GAT"]
-    names = [n for n in order if n in set(f2.model) | set(f1.model)]
-    ypos = {n: i for i, n in enumerate(names)}
-    for df, col, mk, lab in ((f2, C["aqua"], "o", "small-strain modulus $G_0$"),
-                             (f1, C["blue"], "s", "fines content")):
-        for _, r in df.iterrows():
-            if r.model not in ypos:
-                continue
-            y = ypos[r.model]
-            ax.errorbar(r.r2, y, xerr=r.r2_sd, fmt=mk, ms=3.0, lw=0.8, capsize=1.4,
-                        color=col, mfc=col, mew=0)
-    ax.axvline(0, color=C["ink2"], lw=0.6)
-    ax.set_yticks(range(len(names)))
-    ax.set_yticklabels(names, fontsize=6.3)
-    ax.set_xlabel("$R^2$ under grouped cross-validation")
-    ax.set_xlim(-0.25, 0.78)
-    ax.grid(axis="y", visible=False)
-    ax.annotate("GAT omitted:\n$-1.26 \\pm 1.22$ (unstable)", (0.97, 0.055),
-                xycoords="axes fraction", fontsize=5.9, color=C["red"], va="bottom",
-                ha="right", linespacing=1.2)
-    ax.plot([], [], "s", ms=3.2, color=C["blue"], label="fines content")
-    ax.plot([], [], "o", ms=3.2, color=C["aqua"], label="$G_0$")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.42, -0.20), fontsize=6.3, ncol=2,
-              handletextpad=0.2, columnspacing=1.0)
-    panel(ax, "a", "ten models, two targets")
+    for name, col, mk in (("TabPFN", C["red"], "o"), ("Random forest", C["blue"], "s")):
+        r = vg[vg.model == name]
+        g = r.gamma.values
+        ax.plot(r.lag_km, g / g.mean(), "-", color=col, lw=0.7, alpha=0.6, zorder=2)
+        ax.scatter(r.lag_km, g / g.mean(), s=8 + 26 * r.n / r.n.max(), marker=mk,
+                   color=col, edgecolor="white", linewidth=0.4, zorder=3, label=name)
+    ax.axhline(1.0, color=C["ink2"], lw=0.6, ls=(0, (3, 2)))
+    ax.set_xlabel("horizontal lag [km]")
+    ax.set_ylabel("$\\gamma(h)\\,/\\,\\bar{\\gamma}$")
+    ax.set_ylim(0.6, 1.4)
+    ax.legend(loc="upper right", fontsize=6.2, handletextpad=0.2, framealpha=1)
+    panel(ax, "a", "residual variogram")
 
     ax = fig.add_subplot(gs[1])
     ax.fill_between(lc.n_locations, lc.r2 - lc.r2_sd, lc.r2 + lc.r2_sd,
                     color=C["blue"], alpha=0.15, linewidth=0)
     ax.plot(lc.n_locations, lc.r2, "-o", color=C["blue"], ms=2.6, lw=1.0)
-    ax.axvline(9, color=C["ink2"], lw=0.5, ls=(0, (3, 2)))
-    ax.annotate("best at 9", (9.6, 0.12), fontsize=6.2, color=C["ink2"])
-    ax.set_xlabel("training locations")
+    ax.set_xlabel("locations in the subset")
     ax.set_ylabel("$R^2$, fines content")
-    ax.set_ylim(-0.15, 0.78)
+    ax.set_xlim(2, 32)
+    ax.set_ylim(0.2, 0.8)
     panel(ax, "b", "learning curve")
 
-    ax = fig.add_subplot(gs[2])
-    gam = vg.gamma.values
-    ax.scatter(vg.lag_km, gam / gam.mean(), s=8 + 26 * vg.n / vg.n.max(),
-               color=C["orange"], edgecolor="white", linewidth=0.4, zorder=3)
-    ax.axhline(1.0, color=C["ink2"], lw=0.6, ls=(0, (3, 2)))
-    ax.annotate("flat: no spatial\nstructure left", (0.05, 0.10),
-                xycoords="axes fraction", fontsize=6.0, color=C["ink2"], linespacing=1.15)
-    ax.set_xlabel("lag [km]")
-    ax.set_ylabel("$\\gamma(h)\\,/\\,\\bar{\\gamma}$")
-    ax.set_ylim(0.6, 1.4)
-    panel(ax, "c", "variogram screen")
     save(fig, "fig05_models")
 
 
@@ -803,58 +758,146 @@ def fig06_intervals():
 
 
 # ------------------------------------------------------------------ fig 7
-def fig07_transfer():
-    """What travels: a neighbouring site, a foreign archive, another country."""
-    tp = pd.read_csv(os.path.join(TAB, "transfer_per_location.csv"))
+def fig07a_n102():
+    """N-10.2: predicted against measured fines content for the three training choices."""
+    pr = pd.read_csv(os.path.join(TAB, "n102_predictions.csv"))
+    from sklearn.metrics import mean_absolute_error, r2_score
+    fig, axs = plt.subplots(1, 3, figsize=(COL2, 2.45), sharex=True, sharey=True)
+    lim = (0.4, 120)
+    spec = [("local", "trained on N-10.2 only", C["blue"]),
+            ("transfer", "trained on N-10.1, applied unchanged", C["orange"]),
+            ("pooled", "trained on both sites", C["aqua"])]
+    for ax, (col, title, colr), lt in zip(axs, spec, "abc"):
+        ax.plot(lim, lim, color=C["ink2"], lw=0.6, ls=(0, (3, 2)), zorder=1)
+        ax.scatter(pr.fines, pr[col], s=9, color=colr, edgecolor="white", linewidth=0.3,
+                   alpha=0.9, zorder=3)
+        ax.set_xscale("log"); ax.set_yscale("log")
+        ax.set_xlim(lim); ax.set_ylim(lim)
+        r2 = r2_score(pr.fines, pr[col]); mae = mean_absolute_error(pr.fines, pr[col])
+        ax.annotate(f"$R^2$ = {r2:.2f}\nMAE = {mae:.1f} pp", (0.04, 0.96),
+                    xycoords="axes fraction", va="top", fontsize=6.4, color=C["ink"],
+                    linespacing=1.2)
+        ax.set_aspect("equal")
+        ax.set_xlabel("measured fines content [%]")
+        panel(ax, lt, title)
+    axs[0].set_ylabel("predicted fines content [%]")
+    for ax in axs:
+        ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+    fig.subplots_adjust(wspace=0.12)
+    save(fig, "fig07a_n102")
+
+
+def fig07b_graz():
+    """TU Graz archive: class shares and Ic per described group, against N-10.1."""
     tz = json.load(open(os.path.join(TAB, "tugraz_transfer.json")))
-    ft = pd.read_csv(os.path.join(TAB, "felic_transfer.csv"))
-    agg = json.load(open(os.path.join(TAB, "transfer_n102.json")))
+    cen = pd.read_csv(os.path.join(TAB, "facies_centroids.csv"), index_col=0)
+    comp = pd.DataFrame({int(k): v for k, v in tz["composition"].items()}).T
+    comp.columns = comp.columns.astype(int)
+    comp = 100 * comp.div(comp.sum(axis=1), axis=0)
+    icq = {int(k): v for k, v in tz["Ic_quantiles_by_class"].items()}
+    # Oberhollenzer et al. (2021), Table 3; grain-size sequence first, organic groups apart
+    names = {1: "gravel", 4: "gravelly sand", 5: "silty sand", 6: "sandy silt",
+             7: "clay and silt", 2: "organic soil", 3: "organic sand"}
+    rows = [("N-10.1 (all intervals)", 100 * cen.share.values, None)]
+    rows += [(f"{g} {names[g]}", comp.loc[g].values, g) for g in (1, 4, 5, 6, 7)]
+    rows += [(f"{g} {names[g]}", comp.loc[g].values, g) for g in (2, 3)]
+    ypos = [0, 1.4, 2.4, 3.4, 4.4, 5.4, 6.8, 7.8]
 
-    fig = plt.figure(figsize=(COL2, 2.6))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.0, 1.25, 0.95], wspace=0.42)
-
+    fig = plt.figure(figsize=(COL2, 2.75))
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.55, 1.0], wspace=0.06)
     ax = fig.add_subplot(gs[0])
-    y = np.arange(len(tp))
-    for i, r in tp.iterrows():
-        ax.plot([r.local, r.transfer], [i, i], color=C["rule"], lw=1.2, zorder=1)
-        ax.scatter(r.local, i, s=22, c=C["blue"], zorder=3, edgecolor="white", linewidth=0.5)
-        ax.scatter(r.transfer, i, s=22, c=C["orange"], zorder=3, edgecolor="white", linewidth=0.5)
-        ax.scatter(r.pooled, i, s=16, c=C["aqua"], marker="D", zorder=2,
-                   edgecolor="white", linewidth=0.4)
-    ax.set_yticks(y)
-    ax.set_yticklabels(tp.loca, fontsize=6.4)
-    ax.set_xlabel("mean absolute error [pp]")
-    ax.grid(axis="y", visible=False)
-    ax.scatter([], [], s=22, c=C["blue"], label="local only")
-    ax.scatter([], [], s=22, c=C["orange"], label="N-10.1 $\\rightarrow$ N-10.2")
-    ax.scatter([], [], s=16, c=C["aqua"], marker="D", label="pooled")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.55, -0.22), fontsize=6.0, ncol=3,
-              handletextpad=0.1, columnspacing=0.7)
-    panel(ax, "a", "N-10.2, by location")
+    for y, (lbl, sh, g) in zip(ypos, rows):
+        left = 0.0
+        for k in range(6):
+            ax.barh(y, sh[k], left=left, height=0.78, color=FAC[k], edgecolor="white",
+                    linewidth=0.4)
+            if sh[k] >= 9:
+                ax.annotate(f"{sh[k]:.0f}", (left + sh[k] / 2, y), ha="center", va="center",
+                            fontsize=5.6, color="white" if k in (0, 5) else C["ink"])
+            left += sh[k]
+    ax.set_yticks(ypos)
+    ax.set_yticklabels([r[0] for r in rows], fontsize=6.4)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("share of intervals [%]")
+    ax.grid(visible=False)
+    ax.annotate("grain-size sequence", (-0.41, 3.4), xycoords=("axes fraction", "data"),
+                rotation=90, va="center", ha="center", fontsize=6.0, color=C["ink2"],
+                annotation_clip=False)
+    ax.annotate("organic", (-0.41, 7.3), xycoords=("axes fraction", "data"), rotation=90,
+                va="center", ha="center", fontsize=6.0, color=C["ink2"], annotation_clip=False)
+    for k in range(6):
+        ax.bar(0, 0, color=FAC[k], label=FAC_NAME[k])
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=6, fontsize=6.2,
+              handlelength=1.0, columnspacing=0.8, handletextpad=0.3)
+    panel(ax, "a", "mechanical classes per described group")
 
     ax = fig.add_subplot(gs[1])
-    comp = pd.DataFrame({int(k): v for k, v in tz["composition"].items()}).T
-    comp = 100 * comp.div(comp.sum(axis=1), axis=0)
-    im = ax.imshow(comp.values, cmap=SEQ_COOL, aspect="auto", vmin=0, vmax=90)
-    ax.set_xticks(range(6))
-    ax.set_xticklabels(FAC_NAME, fontsize=6.4)
-    ax.set_yticks(range(7))
-    ax.set_yticklabels(["gravel", "sand, gravelly", "sand", "silty sand",
-                        "clayey sand", "silt", "clay"], fontsize=6.0)
-    for i in range(7):
-        for j in range(6):
-            v = comp.values[i, j]
-            ax.annotate(f"{v:.0f}", (j, i), ha="center", va="center", fontsize=5.2,
-                        color="white" if v > 45 else C["ink"])
-    ax.grid(visible=False)
-    ax.set_ylabel("described class, coarse $\\rightarrow$ fine", fontsize=7)
-    panel(ax, "b", "TU Graz archive, 785 000 intervals")
+    q = feat.Ic.quantile([0.05, 0.25, 0.5, 0.75, 0.95]).values
+    qs = [q] + [np.array([icq[g][k] for k in ("0.05", "0.25", "0.5", "0.75", "0.95")])
+                for _, _, g in rows[1:]]
+    for y, v, (_, _, g) in zip(ypos, qs, rows):
+        col = C["ink2"] if g is None else C["blue"]
+        ax.plot([v[0], v[4]], [y, y], color=col, lw=0.7)
+        ax.add_patch(matplotlib.patches.Rectangle((v[1], y - 0.3), v[3] - v[1], 0.6,
+                     facecolor=matplotlib.colors.to_rgba(col, 0.18), edgecolor=col, lw=0.7))
+        ax.plot([v[2], v[2]], [y - 0.3, y + 0.3], color=col, lw=1.3)
+    ax.set_ylim(ax.get_ylim()[0], ax.get_ylim()[1])
+    ax.set_yticks(ypos); ax.set_yticklabels([])
+    ax.set_ylim(8.4, -0.6)
+    ax.set_xlim(0.8, 4.2)
+    ax.set_xlabel("soil behaviour type index $I_c$")
+    ax.grid(axis="y", visible=False)
+    panel(ax, "b", "$I_c$: median, quartiles, 5–95%")
+    save(fig, "fig07b_graz")
 
-    ax = fig.add_subplot(gs[2])
+
+def fig07c_dutch():
+    """Dutch offshore wind sites: measured friction angles per class against the N-10.1
+    class medians, and the error of the transferred predictors."""
+    fr = pd.read_csv(os.path.join(TAB, "felic_records.csv"))
+    nr = pd.read_csv(os.path.join(TAB, "n101_phi_records.csv"))
+    ft = pd.read_csv(os.path.join(TAB, "felic_transfer.csv"))
+
+    fig = plt.figure(figsize=(COL2, 2.6))
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.35, 1.0], wspace=0.32)
+    ax = fig.add_subplot(gs[0])
+    for k in range(1, 7):
+        for off, dd, col, alpha in ((-0.19, nr[nr.facies == k].phi_all, FAC[k - 1], 0.25),
+                                    (0.19, fr[fr.facies == k].phi, FAC[k - 1], 0.85)):
+            v = dd.values
+            if len(v) >= 5:
+                bp = ax.boxplot(v, positions=[k + off], widths=0.32, patch_artist=True,
+                                showfliers=False, whis=(5, 95), manage_ticks=False)
+                for b in bp["boxes"]:
+                    b.set(facecolor=matplotlib.colors.to_rgba(col, alpha), edgecolor=col, lw=0.7)
+                for el in ("whiskers", "caps"):
+                    for l_ in bp[el]:
+                        l_.set(color=col, lw=0.7)
+                for l_ in bp["medians"]:
+                    l_.set(color=C["ink"] if alpha > 0.5 else col, lw=1.2)
+            else:
+                ax.scatter(np.full(len(v), k + off), v, s=7, color=col, zorder=3,
+                           edgecolor="white", linewidth=0.3)
+            ax.annotate(f"{len(v)}", (k + off, 11.0), ha="center", fontsize=5.2,
+                        color=C["ink2"])
+    ax.set_xticks(range(1, 7)); ax.set_xticklabels(FAC_NAME)
+    ax.set_ylim(10, 47)
+    ax.set_ylabel("friction angle $\\varphi'$ [°]")
+    ax.grid(axis="x", visible=False)
+    ax.add_patch(matplotlib.patches.Rectangle((0, 0), 0, 0, facecolor=matplotlib.colors.to_rgba(C["ink2"], 0.25),
+                 edgecolor=C["ink2"], label="N-10.1 (training)"))
+    ax.add_patch(matplotlib.patches.Rectangle((0, 0), 0, 0, facecolor=matplotlib.colors.to_rgba(C["ink2"], 0.85),
+                 edgecolor=C["ink2"], label="Dutch sites (test)"))
+    ax.legend(loc="upper left", fontsize=6.2, handlelength=1.0)
+    panel(ax, "a", "measured $\\varphi'$ per class, counts at the foot")
+
+    ax = fig.add_subplot(gs[1])
     few = ft[ft.iloc[:, 0].astype(str).str.contains("local soundings")].copy()
     nloc = few.iloc[:, 0].astype(str).str.extract(r"(\d+) local").astype(int).values.ravel()
     mae = ft.set_index(ft.columns[0]).mae
-    ref = [(mae["mechanical class medians (N-10.1)"], "mechanical classes", C["red"], "-", "bottom"),
+    ref = [(mae["mechanical class medians (N-10.1)"], "class medians", C["red"], "-", "bottom"),
            (mae["TabPFN trained on N-10.1"], "TabPFN", C["magenta"], (0, (1, 2)), "bottom"),
            (mae["empirical relation (N-10.1)"], "relation", C["blue"], (0, (4, 2)), "top")]
     for v, lbl, col, ls, va in ref:
@@ -863,13 +906,13 @@ def fig07_transfer():
                     xycoords=("axes fraction", "data"), ha="right", va=va, fontsize=5.8,
                     color=col)
     ax.plot(nloc, few.mae.values, "-o", color=C["ink"], ms=2.8, lw=1.0)
-    ax.annotate("trained model\n+ local soundings", (11.0, 3.62), fontsize=5.6,
+    ax.annotate("boosted model\n+ local soundings", (11.0, 3.62), fontsize=5.6,
                 color=C["ink"], va="bottom", ha="left")
     ax.set_xlabel("local soundings added")
     ax.set_ylabel("mean absolute error of $\\varphi'$ [°]")
     ax.set_ylim(2.5, 4.0)
-    panel(ax, "c", "adding labels does not close it")
-    save(fig, "fig07_transfer")
+    panel(ax, "b", "error of the transferred predictors")
+    save(fig, "fig07c_dutch")
 
 
 # ------------------------------------------------------------------ fig 8
@@ -1188,6 +1231,7 @@ def fig11_predictors():
 ALL = {k: v for k, v in list(globals().items()) if k.startswith("fig") and callable(v)}
 
 if __name__ == "__main__":
-    want = sys.argv[1:] or list(ALL)
+    # fig07c_dutch is no longer in the paper and needs records that are not deposited
+    want = sys.argv[1:] or [k for k in ALL if k != "fig07c_dutch"]
     for name in want:
         ALL[name]()
