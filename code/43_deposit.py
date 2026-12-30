@@ -221,7 +221,7 @@ meta = {
         "title": ("Unsupervised CPT mechanical classes for offshore ground models: code, derived tables "
                   "and audit"),
         "upload_type": "software",
-        "publication_date": "2026-12-18",
+        "publication_date": "2026-12-30",
         "description": abstract,
         "creators": [
             {"name": "Soranzo, Enrico",
