@@ -255,7 +255,10 @@ print("=" * 78)
 tp = pd.read_csv(os.path.join(TAB, "transfer_per_location.csv"))
 tr_ = json.load(open(os.path.join(TAB, "transfer_n102.json")))
 print(tp.round(2).to_string(index=False))
-print("\naggregate (paper): local R2 0.17, transfer 0.23, pooled 0.52")
+print("\naggregate R2 on log10(fines+1), as in the paper: local %.2f, transfer %.2f, pooled %.2f"
+      % (tr_["N-10.2 only (grouped CV)"]["r2_log"],
+         tr_["N-10.1 -> N-10.2 (zero-shot)"]["r2_log"],
+         tr_["N-10.1 + N-10.2 (grouped CV)"]["r2_log"]))
 print("but mean absolute error: local %.2f pp, transfer %.2f pp, pooled %.2f pp"
       % (tr_["N-10.2 only (grouped CV)"]["mae"],
          tr_["N-10.1 -> N-10.2 (zero-shot)"]["mae"],

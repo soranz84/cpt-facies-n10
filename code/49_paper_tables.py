@@ -44,6 +44,7 @@ gnn = pd.read_csv(os.path.join(TAB, "gnn_benchmark.csv")).set_index("model")
 idw = json.load(open(os.path.join(TAB, "model_benchmark_idw.json")))
 phb = pd.read_csv(os.path.join(TAB, "phi_benchmark.csv"))
 phs = json.load(open(os.path.join(TAB, "phi_benchmark_simple.json")))
+krg = json.load(open(os.path.join(TAB, "kriging_benchmark.json")))   # 59_kriging_benchmark.py
 smp = json.load(open(os.path.join(TAB, "bench_simple.json")))
 
 
@@ -63,18 +64,19 @@ def rec(dct):
 
 NONE = None
 learners = [
-    ("Ridge (linear)", "Ridge (linear)"),
-    ("Random forest (400 trees)", "Random forest"),
+    ("Ridge", "Ridge (linear)"),
+    ("Random forest", "Random forest"),
     ("Histogram gradient boosting", "Hist gradient boosting"),
     ("LightGBM", "LightGBM"),
     ("XGBoost", "XGBoost"),
-    ("ANN (MLP 64--32)", "ANN (MLP 64-32)"),
+    ("ANN", "ANN (MLP 64-32)"),
 ]
 blocks = [[(lbl, mbv("fines", k), mbv("G0", k), phv(k)) for lbl, k in learners]
-          + [("TabPFN (pre-trained transformer)", mbv("fines", "TabPFN (foundation model)"),
+          + [("TabPFN", mbv("fines", "TabPFN (foundation model)"),
               (g0x.loc["TabPFN", "r2"], g0x.loc["TabPFN", "r2_sd"], g0x.loc["TabPFN", "mae_phys"]),
               phv("TabPFN (foundation model)"))],
-          [("boosting + spatial IDW", rec(idw["fines"]), rec(idw["G0"]), NONE),
+          [("kriging (position only)", rec(krg["fines"]), rec(krg["G0"]), NONE),
+           ("boosting + spatial IDW", rec(idw["fines"]), rec(idw["G0"]), NONE),
            ("GCN (graph, $k$=6)",
             (gnn.loc["GCN", "r2"], gnn.loc["GCN", "r2_sd"], gnn.loc["GCN", "mae_phys"]),
             (g0x.loc["GCN", "r2"], g0x.loc["GCN", "r2_sd"], g0x.loc["GCN", "mae_phys"]), NONE),

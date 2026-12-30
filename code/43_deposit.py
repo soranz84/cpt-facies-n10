@@ -12,6 +12,8 @@ import json
 import os
 import shutil
 
+import pandas as pd
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEP = os.path.join(ROOT, "deposit")
 
@@ -28,8 +30,21 @@ DIRS = {
     "data-digitised": [os.path.join(ROOT, "data", "digitised", "*")],
 }
 
-# row-level records of a third-party archive: never staged
-EXCLUDE = {"felic_records.csv"}
+# row-level records of third-party archives (measurements per depth, sample, test or
+# logged layer, and the coordinates of the soundings): never staged
+EXCLUDE = {
+    "felic_records.csv",
+    # data-derived
+    "cpt_rows.parquet", "features.parquet", "cpt_sites.csv",
+    "lab.parquet", "lab_cpt.parquet", "mech.parquet", "mech_cpt.parquet",
+    "ps_logs.parquet", "ps_cpt.parquet", "e50_specimens.csv",
+    "geol_facies.parquet", "geol_layers.csv", "geol_tops.csv", "resid.npy",
+    # tables
+    "e50_cid.csv", "nu_cid.csv", "gg0_dss.csv", "n101_phi_records.csv",
+    "n102_predictions.csv",
+}
+# columns left out of a staged table
+DROP_COLUMNS = {"ground_boundaries.csv": ["east", "north"]}
 
 # the deposit directory is itself a git repository: clean its contents, keep .git
 if os.path.isdir(DEP):
@@ -45,7 +60,12 @@ for sub, patterns in DIRS.items():
         for f in sorted(glob.glob(pat)):
             if os.path.basename(f) in EXCLUDE:
                 continue
-            shutil.copy2(f, os.path.join(DEP, sub))
+            drop = DROP_COLUMNS.get(os.path.basename(f))
+            if drop:
+                pd.read_csv(f, dtype=str, keep_default_na=False).drop(columns=drop).to_csv(
+                    os.path.join(DEP, sub, os.path.basename(f)), index=False)
+            else:
+                shutil.copy2(f, os.path.join(DEP, sub))
             n += 1
 
 README = r"""# Unsupervised CPT mechanical classes for offshore ground models
@@ -60,20 +80,20 @@ Code, derived tables and independent audit for
 
 | folder | content |
 |---|---|
-| `code/` | the full processing chain, `01_parse.py` to `58_e50_drained.py`, in the order given below |
-| `tables/` | every table and diagnostic number that the paper reports, as CSV and JSON |
+| `code/` | the full processing chain, `01_parse.py` to `61_literature_comparison.py`, in the order given below |
+| `tables/` | the tables and diagnostic numbers behind the paper, as CSV and JSON, without the records of single tests |
 | `audit/` | the independent re-derivation of the headline numbers (`39_audit.py`, `k_sensitivity.csv`) |
-| `data-derived/` | interval-level tables produced by the chain (parquet, CSV, JSON) |
+| `data-derived/` | the class and hidden Markov label of every depth interval, and summary files |
 | `data-digitised/` | the zones of the Robertson (1990) chart, digitised from Robertson (2016, Fig. 2), with a README on the method |
 
-`data-derived/` holds the interval-level tables the scripts produce (`features.parquet`,
-`lab_cpt.parquet`, `mech_cpt.parquet`, `ps_cpt.parquet`, `geol_facies.parquet`,
-`hmm_layers.parquet`, the logged layer tops `geol_tops.csv`, the per-specimen triaxial values
-`e50_specimens.csv` and the site inventory). With those present, every table in the paper can be rebuilt without the raw
-archives, and `40_figures.py` regenerates the figures locally. The manuscript source and the
-figures are not part of this record. The raw archives themselves are not redistributed: they belong to the Bundesamt
-für Seeschifffahrt und Hydrographie (BSH), to TU Graz and to the archive of Felić et al.,
-they are open, and the sources and the expected layout are given below.
+`data-derived/` holds the results of the classification (`hmm_layers.parquet`: sounding, depth, class
+and hidden Markov label), the quality control of the CPT files and the summary of the fits.
+Measured values per depth, sample, test or logged layer are not redistributed, and neither are the
+coordinates of the soundings (`tables/ground_boundaries.csv` is given without them). They belong to
+the Bundesamt für Seeschifffahrt und Hydrographie (BSH), to TU Graz and to the archive of Felić et al.
+The scripts produce the intermediate files from the raw archives, so rebuilding the tables and the
+figures needs these archives. The manuscript source and the figures are not part of this record.
+The archives are obtained from their owners; the sources and the expected layout are given below.
 
 ## Data
 
@@ -100,10 +120,9 @@ The MD5 of the N-10.1 CPT archive used here is `7c3b6ae21b46615d0aa950c5fc98c9ec
 ## Reproducing the paper
 
 The scripts expect the working layout, not the folders of this record. Copy `code/` to
-`analysis/`, `data-derived/` to `analysis/out/`, `tables/` to `analysis/out/tables/`,
-`audit/` to `analysis/out/audit/`, `data-digitised/` to `data/digitised/`, and create an empty `paper/figs/`.
-Scripts 56 and 58 read the raw archives if they are present and the deposited extracts if not. The site map (`fig01_site` in `40_figures.py`) needs the raw N-10.2
-archive; every other figure is drawn from this record.
+`analysis/` and `data-digitised/` to `data/digitised/`, put the raw archives in `data/` as shown above,
+create empty folders `analysis/out/tables/`, `analysis/out/audit/` and `paper/figs/`, and run the
+scripts in this order. The files in `tables/` and `audit/` serve to compare the results.
 `22_transfer.py` needs a separate archive that is not part of the paper.
 
 ```bash
@@ -127,6 +146,8 @@ python 58_e50_drained.py        # drained E50 from the CID records
 python 47_material_library.py   # class parameter table
 python 41_tables.py       # tab_window.tex, tab_ksens.tex
 python 54_bench_simple.py  # simple predictors on fines and G0, benchmark folds
+python 59_kriging_benchmark.py # kriging rows of tab_bench
+python 60_phi_depth_check.py  # friction angle per class beyond depth
 python 49_paper_tables.py # tab_bench, tab_intervals, tab_facies, tab_graz, tab_fewshot
 python 50_window_sensitivity.py   # depth window of the cone-laboratory pairing
 python 51_robertson2016_check.py  # classes on the updated chart of Robertson (2016)
@@ -134,6 +155,7 @@ python 52_g0_robertson.py         # Robertson (2009) G0 correlations against the
 python 53_hmm_layers.py           # hidden Markov layering of the class logs (~15 min)
 python 55_diagnostics.py          # learning curve and residual variogram
 python 56_ground_units.py         # ground units, their parameters and leave-one-out tests (~3 min)
+python 61_literature_comparison.py  # logs per ground unit and published correlations
 python 40_figures.py      # the figures of the paper  -> paper/figs
 python 57_ground_figure.py        # figure of the ground model
 # optional: 48_dedup_sensitivity.py compares two treatments of duplicate depths (~8 min)
@@ -189,7 +211,7 @@ abstract = ("Code and derived tables for a study that "
             "in the German North Sea into six mechanical classes without supervision, "
             "validates them against 455 grain size analyses, 142 friction angles and 1 838 "
             "downhole seismic measurements, and measures where prediction stops. The record "
-            "contains the full processing chain, every table the paper reports, an "
+            "contains the full processing chain, the tables behind the paper and an "
             "independent audit of the headline numbers. Row-level "
             "data are not redistributed; the README gives the sources and the layout the "
             "scripts expect.")

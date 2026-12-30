@@ -135,6 +135,11 @@ def fit_predict(tr, te):
     return 10 ** p - 1
 
 
+def r2_log(y, p):
+    """R2 on log10(fines + 1), the scale the models are fitted on and the paper reports."""
+    return r2_score(np.log10(np.asarray(y) + 1), np.log10(np.clip(p, 0, None) + 1))
+
+
 res = {}
 # 1. within N-10.2 (grouped by location; only 8-9 locations)
 pred = np.full(len(lab2), np.nan)
@@ -143,12 +148,14 @@ for tr_i, te_i in GroupKFold(n_splits=nf).split(lab2, groups=lab2.loca):
     pred[te_i] = fit_predict(lab2.iloc[tr_i], lab2.iloc[te_i])
 pred_local = pred.copy()
 res["N-10.2 only (grouped CV)"] = {"r2": r2_score(lab2.fines, pred),
+        "r2_log": r2_log(lab2.fines, pred),
                                    "mae": mean_absolute_error(lab2.fines, pred),
                                    "n": len(lab2)}
 
 # 2. transfer N-10.1 -> N-10.2
 p = fit_predict(lab1, lab2)
 res["N-10.1 -> N-10.2 (zero-shot)"] = {"r2": r2_score(lab2.fines, p),
+        "r2_log": r2_log(lab2.fines, p),
                                        "mae": mean_absolute_error(lab2.fines, p),
                                        "n": len(lab2)}
 # 3. combined training, evaluated on N-10.2 by location
@@ -162,6 +169,7 @@ for tr_i, te_i in GroupKFold(n_splits=nf).split(lab2, groups=lab2.loca):
                                      "facies", "fines"]]], ignore_index=True)
     pred[te_i] = fit_predict(tr, lab2.iloc[te_i])
 res["N-10.1 + N-10.2 (grouped CV)"] = {"r2": r2_score(lab2.fines, pred),
+        "r2_log": r2_log(lab2.fines, pred),
                                        "mae": mean_absolute_error(lab2.fines, pred),
                                        "n": len(lab2)}
 pd.DataFrame({"loca": lab2.loca.values, "z": lab2.z.values, "fines": lab2.fines.values,
@@ -173,7 +181,7 @@ res["mean predictor"] = {"r2": 0.0, "mae": float(np.mean(np.abs(
 
 print()
 for k, v in res.items():
-    print(f"  {k:32} R2={v['r2']:+.3f}  MAE={v['mae']:6.1f}  n={v['n']}")
+    print(f"  {k:32} R2log={v.get('r2_log', np.nan):+.3f}  R2={v['r2']:+.3f}  MAE={v['mae']:6.1f}  n={v['n']}")
 with open(os.path.join(TAB, "transfer_n102.json"), "w") as fh:
     json.dump(res, fh, indent=2)
 print("\nwrote tables/transfer_n102.json")

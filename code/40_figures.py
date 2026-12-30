@@ -615,17 +615,21 @@ def fig04_validation():
     ax.set_yscale("log")
     ax.set_xlabel("$I_c$ [–]")
     ax.set_ylabel("fines content [%]")
-    ax.set_ylim(1, 900)
+    # percentages: the axis ends at 100% and starts below the smallest value (0.8%)
+    ax.set_ylim(0.7, 100)
+    ax.set_yticks([1, 10, 100])
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
     ax.set_xlim(1.15, 3.15)
     for b_ in (2.1, 2.6):
         ax.axvline(b_, color=C["red"], lw=0.6, ls=(0, (3, 2)))
     hs = [Line2D([], [], ls="", marker="o", ms=3.2, mfc=FAC[k], mec="none", alpha=0.85)
           for k in range(6)]
-    leg = ax.legend(hs, FAC_NAME, loc="upper left", ncol=2, fontsize=5.6, frameon=True,
-                    handletextpad=0.1, columnspacing=0.6, borderpad=0.35, labelspacing=0.25,
-                    title="$n=455$", title_fontsize=5.8, alignment="left", framealpha=1)
-    leg.get_frame().set_facecolor("white"); leg.get_frame().set_edgecolor(C["rule"])
-    leg.get_frame().set_linewidth(0.4); leg.set_zorder(20)
+    # one legend for all panels, above the figure
+    fig.legend(hs, FAC_NAME, loc="lower center", bbox_to_anchor=(0.5, 0.985), ncol=6, fontsize=6.4,
+               handletextpad=0.1, columnspacing=1.4)
+    ax.annotate("$n=455$", (0.97, 0.04), xycoords="axes fraction", ha="right", fontsize=6.2,
+                color=C["ink2"], zorder=20,
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"))
     panel(ax, "a", "grading")
 
     # (b) friction angle
@@ -658,6 +662,7 @@ def fig04_validation():
     ax.set_yscale("log")
     ax.set_ylabel("$G_0/q_t$ [–]")
     ax.set_ylim(0.5, 100)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
     panel(ax, "c", "stiffness ratio")
 
     # (d) gamma ray
@@ -673,6 +678,7 @@ def fig04_validation():
                 color=C["ink2"], zorder=20,
                 bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"))
     ax.set_ylabel("natural gamma [API]")
+    ax.set_ylim(0, 85)
     panel(ax, "d", "natural gamma")
     save(fig, "fig04_validation")
 
@@ -773,7 +779,8 @@ def fig07a_n102():
                    alpha=0.9, zorder=3)
         ax.set_xscale("log"); ax.set_yscale("log")
         ax.set_xlim(lim); ax.set_ylim(lim)
-        r2 = r2_score(pr.fines, pr[col]); mae = mean_absolute_error(pr.fines, pr[col])
+        r2 = r2_score(np.log10(pr.fines + 1), np.log10(pr[col].clip(lower=0) + 1))  # log scale, as in tab_bench
+        mae = mean_absolute_error(pr.fines, pr[col])
         ax.annotate(f"$R^2$ = {r2:.2f}\nMAE = {mae:.1f} pp", (0.04, 0.96),
                     xycoords="axes fraction", va="top", fontsize=6.4, color=C["ink"],
                     linespacing=1.2)
@@ -976,7 +983,7 @@ def fig08_workflow():
     # ---------- pipeline boxes
     # colours walk along coolwarm but skip its pale centre
     steps = [("parse and QC", 0.04), ("normalise", 0.12), ("classes", 0.2), ("validate", 0.8),
-             ("predict", 0.87), ("transfer", 0.93), ("products", 1.0)]
+             ("predict", 0.87), ("transfer", 0.93), ("ground units", 1.0)]
     x0, bw, gap, yb, bh, hh = 1.20, 0.72, 0.105, 0.78, 1.62, 0.22
     boxes = {}
     for i, (name, t) in enumerate(steps):
@@ -995,24 +1002,27 @@ def fig08_workflow():
     # CPT -> parse
     ax.add_patch(FancyArrowPatch((sx + sw + 0.01, 2.08), (x0 - 0.01, 2.08), arrowstyle="-|>",
                                  mutation_scale=7, color=scol, lw=0.8))
-    # lab, P-S, logs -> bus -> validate and predict
+    # lab, P-S, logs -> bus -> validate, predict and ground units (parameters, driller check)
     ybus = 0.36
     xv = boxes["validate"][0] + bw / 2
     xpr = boxes["predict"][0] + bw / 2
+    xgu = boxes["ground units"][0] + bw / 2
     for _, _, yc in src[1:]:
         ax.plot([sx + sw, sx + sw + 0.07, sx + sw + 0.07], [yc, yc, ybus], color=scol, lw=0.7,
                 solid_capstyle="butt")
-    ax.plot([sx + sw + 0.07, xpr], [ybus, ybus], color=scol, lw=0.7)
-    for xx in (xv, xpr):
+    ax.plot([sx + sw + 0.07, xgu], [ybus, ybus], color=scol, lw=0.7)
+    for xx in (xv, xpr, xgu):
         ax.add_patch(FancyArrowPatch((xx, ybus), (xx, yb - 0.01), arrowstyle="-|>", mutation_scale=7,
                                      color=scol, lw=0.7, shrinkA=0, shrinkB=0))
     ax.text((sx + sw + xv) / 2 + 0.25, ybus + 0.05, "independent measurements, not used to build the classes",
             ha="center", va="bottom", fontsize=5.7, color=scol, style="italic")
-    # external sites -> transfer
+    ax.text(xgu - 0.06, ybus + 0.05, "design parameters", ha="right", va="bottom", fontsize=5.7,
+            color=scol, style="italic")
+    # external sites -> transfer (from above, clear of the bus)
     xt = boxes["transfer"][0] + bw / 2
-    ax.add_patch(FancyArrowPatch((xt, 0.30), (xt, yb - 0.01), arrowstyle="-|>", mutation_scale=7,
+    ax.add_patch(FancyArrowPatch((xt, 2.54), (xt, yb + bh + 0.01), arrowstyle="-|>", mutation_scale=7,
                                  color=boxes["transfer"][1], lw=0.7))
-    ax.text(xt, 0.25, "N-10.2, Alpine archive,\nDutch wind sites", ha="center", va="top", fontsize=5.5,
+    ax.text(xt, 2.55, "N-10.2 and\nAlpine archive", ha="center", va="bottom", fontsize=5.5,
             color=boxes["transfer"][1], linespacing=1.1)
 
     # ---------- thumbnails and key numbers
@@ -1062,23 +1072,27 @@ def fig08_workflow():
         a.plot([r.local, r.transfer], [j, j], color="#c9c9c9", lw=0.6)
         a.scatter([r.local], [j], s=5, c=C["blue"], zorder=3, linewidths=0)
         a.scatter([r.transfer], [j], s=5, c=C["red"], zorder=3, linewidths=0)
-    num("transfer", "3 external\ndata sets")
+    num("transfer", "2 external\ndata sets")
 
-    a = tb("products")
-    for j in range(6):
-        yy = 5 - j
-        a.add_patch(Rectangle((0, yy + 0.12), 0.16, 0.76, facecolor=FAC[j], edgecolor="none"))
-        for c_ in range(3):
-            a.add_patch(Rectangle((0.24 + c_ * 0.26, yy + 0.30), 0.20, 0.40, facecolor="#d6d6d6",
-                                  edgecolor="none"))
-    a.set_xlim(0, 1); a.set_ylim(0, 6)
-    num("products", f"parameter table\nfor {meta['K']} classes")
+    # ground units: layers at the site-median depths, each split by its class mixture
+    a = tb("ground units")
+    gu = pd.read_csv(os.path.join(TAB, "ground_units.csv"), index_col=0)
+    gb = pd.read_csv(os.path.join(TAB, "ground_boundaries.csv"))
+    tops = list(gu.median_top_m) + [gb.zmax.median()]
+    for j in range(len(gu)):
+        mix = gu.iloc[j][[f"MC{k}" for k in range(1, 7)]].astype(float).values
+        left = np.r_[0, np.cumsum(mix / mix.sum())]
+        for k in range(6):
+            a.add_patch(Rectangle((left[k], tops[j] + 0.8), left[k + 1] - left[k],
+                                  tops[j + 1] - tops[j] - 1.6, facecolor=FAC[k], edgecolor="none"))
+    a.set_xlim(0, 1); a.set_ylim(tops[-1], 0)
+    num("ground units", f"{len(gu)} units with\ndesign parameters")
 
     # ---------- section tags: positions for LaTeX (overpic, unit = 1% of the width)
     tags = {"open data": ("sec:datahub", sx + sw - 0.04, 2.52),
             "parse and QC": ("sec:qc",), "normalise": ("sec:norm",), "classes": ("sec:classes",),
             "validate": ("sec:validation",), "predict": ("sec:prediction",),
-            "transfer": ("sec:transfer",), "products": ("sec:ground",)}
+            "transfer": ("sec:transfer",), "ground units": ("sec:ground",)}
     lines = ["% written by analysis/40_figures.py (fig08_workflow); do not edit by hand"]
     for k, v in tags.items():
         if len(v) == 1:
@@ -1234,4 +1248,7 @@ if __name__ == "__main__":
     # fig07c_dutch is no longer in the paper and needs records that are not deposited
     want = sys.argv[1:] or [k for k in ALL if k != "fig07c_dutch"]
     for name in want:
+        if name == "fig01_site" and not os.path.isdir(os.path.join(ROOT, "data", "N-10.2", "ags")):
+            print("fig01_site skipped: needs the raw N-10.2 archive")
+            continue
         ALL[name]()
